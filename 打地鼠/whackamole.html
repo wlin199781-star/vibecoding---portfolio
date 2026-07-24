@@ -1,0 +1,1342 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>打地鼠游戏</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+        }
+
+        .page {
+            display: none;
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+
+        .page.active {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .start-page {
+            background: linear-gradient(135deg, #4CAF50 0%, #8BC34A 100%);
+        }
+
+        .start-page h1 {
+            font-size: 3rem;
+            color: white;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+            animation: bounce 2s ease-in-out infinite;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .start-page .subtitle {
+            font-size: 1.2rem;
+            color: rgba(255,255,255,0.9);
+            margin-bottom: 40px;
+        }
+
+        .start-page .total-score {
+            background: rgba(255,255,255,0.2);
+            padding: 15px 30px;
+            border-radius: 20px;
+            color: white;
+            font-size: 1.5rem;
+            font-weight: bold;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .start-page .max-health {
+            background: rgba(255,255,255,0.2);
+            padding: 12px 25px;
+            border-radius: 15px;
+            color: white;
+            font-size: 1.2rem;
+            font-weight: bold;
+            margin-bottom: 30px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .btn {
+            width: 280px;
+            padding: 18px;
+            font-size: 1.3rem;
+            font-weight: bold;
+            color: white;
+            border: none;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .btn-start {
+            background: linear-gradient(135deg, #FF6B6B, #EE5A5A);
+        }
+
+        .btn-skin {
+            background: linear-gradient(135deg, #A855F7, #9333EA);
+        }
+
+        .btn-attributes {
+            background: linear-gradient(135deg, #06B6D4, #0891B2);
+        }
+
+        .btn-settings {
+            background: linear-gradient(135deg, #F59E0B, #D97706);
+        }
+
+        .btn-exit {
+            background: linear-gradient(135deg, #6B7280, #4B5563);
+        }
+
+        .btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+        }
+
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.6);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            max-width: 500px;
+            width: 90%;
+            max-height: 85vh;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        .modal-content h2 {
+            color: #333;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: #999;
+        }
+
+        .skin-section {
+            margin-bottom: 25px;
+        }
+
+        .skin-section h3 {
+            color: #666;
+            margin-bottom: 15px;
+            font-size: 1rem;
+        }
+
+        .skin-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+        }
+
+        .skin-item {
+            text-align: center;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .skin-item:hover {
+            border-color: #667eea;
+        }
+
+        .skin-item.selected {
+            border-color: #667eea;
+            background: #f0f4ff;
+        }
+
+        .skin-item.locked {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .skin-item .emoji {
+            font-size: 2.5rem;
+            margin-bottom: 5px;
+        }
+
+        .skin-item .name {
+            font-size: 0.8rem;
+            color: #666;
+            font-weight: bold;
+        }
+
+        .skin-item .skill {
+            font-size: 0.7rem;
+            color: #FF6B6B;
+            margin: 3px 0;
+            font-weight: bold;
+        }
+
+        .skin-item .skill-desc {
+            font-size: 0.65rem;
+            color: #888;
+            margin-bottom: 5px;
+        }
+
+        .skin-item .price {
+            font-size: 0.75rem;
+            color: #667eea;
+            font-weight: bold;
+        }
+
+        .settings-item {
+            margin-bottom: 20px;
+        }
+
+        .settings-item label {
+            display: block;
+            color: #666;
+            margin-bottom: 8px;
+            font-size: 0.95rem;
+        }
+
+        .settings-item input[type="range"] {
+            width: 100%;
+        }
+
+        .settings-item select {
+            width: 100%;
+            padding: 10px;
+            border-radius: 8px;
+            border: 2px solid #e0e0e0;
+            font-size: 1rem;
+        }
+
+        .attribute-section {
+            margin-bottom: 20px;
+        }
+
+        .attribute-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 12px;
+            margin-bottom: 15px;
+        }
+
+        .attribute-item .info {
+            flex: 1;
+        }
+
+        .attribute-item .info .name {
+            font-size: 1rem;
+            font-weight: bold;
+            color: #333;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .attribute-item .info .desc {
+            font-size: 0.8rem;
+            color: #666;
+            margin-top: 5px;
+        }
+
+        .attribute-item .info .level {
+            font-size: 0.85rem;
+            color: #667eea;
+            font-weight: bold;
+        }
+
+        .attribute-item .upgrade-btn {
+            padding: 10px 20px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            color: white;
+            background: linear-gradient(135deg, #667eea, #5a67d8);
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .attribute-item .upgrade-btn:hover:not(:disabled) {
+            transform: scale(1.05);
+        }
+
+        .attribute-item .upgrade-btn:disabled {
+            background: #9ca3af;
+            cursor: not-allowed;
+        }
+
+        .game-header {
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            width: 100%;
+            max-width: 650px;
+            padding: 15px;
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .game-header-item {
+            background: rgba(255,255,255,0.9);
+            padding: 10px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            font-size: 0.95rem;
+        }
+
+        .game-header-item .icon {
+            font-size: 1.1rem;
+        }
+
+        .game-header-item .value {
+            font-size: 1.2rem;
+        }
+
+        .game-header-item.health .value {
+            color: #FF6B6B;
+        }
+
+        .game-header-item.score .value {
+            color: #667eea;
+        }
+
+        .game-header-item.time .value {
+            color: #28a745;
+        }
+
+        .game-area {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100%;
+            padding-top: 80px;
+        }
+
+        .hole-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+            padding: 20px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 20px;
+        }
+
+        .hole {
+            width: 100px;
+            height: 100px;
+            background: #3E2723;
+            border-radius: 50%;
+            position: relative;
+            overflow: hidden;
+            box-shadow: inset 0 10px 20px rgba(0,0,0,0.5);
+        }
+
+        .hole::before {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 10%;
+            width: 80%;
+            height: 20px;
+            background: #5D4037;
+            border-radius: 50%;
+            z-index: 1;
+        }
+
+        .mole {
+            position: absolute;
+            bottom: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 3.5rem;
+            cursor: pointer;
+            transition: bottom 0.3s ease;
+            z-index: 20;
+            user-select: none;
+            pointer-events: auto;
+        }
+
+        .mole.active {
+            bottom: 10%;
+        }
+
+        .mole.hit {
+            animation: hitAnimation 0.3s ease;
+        }
+
+        @keyframes hitAnimation {
+            0% { transform: translateX(-50%) scale(1); }
+            50% { transform: translateX(-50%) scale(1.2); }
+            100% { transform: translateX(-50%) scale(0.5); }
+        }
+
+        .bomb {
+            font-size: 3rem;
+        }
+
+        .golden {
+            animation: goldenGlow 1s ease-in-out infinite;
+        }
+
+        @keyframes goldenGlow {
+            0%, 100% { filter: brightness(1); }
+            50% { filter: brightness(1.3); }
+        }
+
+        .stop-btn {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 12px 30px;
+            font-size: 1rem;
+            font-weight: bold;
+            color: white;
+            background: linear-gradient(135deg, #dc3545, #c82333);
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            z-index: 100;
+        }
+
+        .stop-btn:hover {
+            transform: translateX(-50%) translateY(-2px);
+        }
+
+        .skill-btn {
+            position: absolute;
+            bottom: 30px;
+            right: 30px;
+            padding: 12px 25px;
+            font-size: 1rem;
+            font-weight: bold;
+            color: white;
+            background: linear-gradient(135deg, #ff6b6b, #ee5a5a);
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            z-index: 100;
+            transition: opacity 0.3s;
+        }
+
+        .skill-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+        }
+
+        .skill-btn:disabled {
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+
+        .weather-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+            opacity: 0;
+            transition: opacity 1s ease;
+        }
+
+        .weather-overlay.active {
+            opacity: 1;
+        }
+
+        .weather-fog {
+            background: rgba(200,200,200,0.7);
+        }
+
+        .weather-rain {
+            background: linear-gradient(180deg, transparent, rgba(100,150,200,0.3));
+        }
+
+        .weather-rain::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: repeating-linear-gradient(
+                90deg,
+                transparent,
+                transparent 5px,
+                rgba(255,255,255,0.3) 5px,
+                rgba(255,255,255,0.3) 6px
+            );
+            animation: rain 0.5s linear infinite;
+        }
+
+        @keyframes rain {
+            0% { transform: translateY(-100%); }
+            100% { transform: translateY(100vh); }
+        }
+
+        .weather-rainbow {
+            background: linear-gradient(135deg, 
+                rgba(255,0,0,0.1), 
+                rgba(255,165,0,0.1), 
+                rgba(255,255,0,0.1), 
+                rgba(0,255,0,0.1), 
+                rgba(0,0,255,0.1), 
+                rgba(75,0,130,0.1), 
+                rgba(148,0,211,0.1)
+            );
+        }
+
+        .weather-rainbow::after {
+            content: '🌈';
+            position: absolute;
+            top: 20%;
+            right: 10%;
+            font-size: 3rem;
+            animation: rainbowFloat 3s ease-in-out infinite;
+        }
+
+        @keyframes rainbowFloat {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-20px); }
+        }
+
+        .weather-lightning {
+            background: rgba(255,255,200,0.2);
+        }
+
+        .weather-lightning::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255,255,255,0.8);
+            opacity: 0;
+            animation: lightning 3s infinite;
+        }
+
+        @keyframes lightning {
+            0%, 90%, 100% { opacity: 0; }
+            91%, 93% { opacity: 1; }
+            92%, 94% { opacity: 0; }
+            95% { opacity: 1; }
+            96% { opacity: 0; }
+        }
+
+        .weather-sunshine {
+            background: rgba(255,255,100,0.1);
+        }
+
+        .weather-sunshine::after {
+            content: '☀️';
+            position: absolute;
+            top: 10%;
+            right: 15%;
+            font-size: 4rem;
+            animation: sunshinePulse 2s ease-in-out infinite;
+        }
+
+        @keyframes sunshinePulse {
+            0%, 100% { transform: scale(1) rotate(0deg); }
+            50% { transform: scale(1.2) rotate(10deg); }
+        }
+
+        .event-notification {
+            position: absolute;
+            top: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 15px 30px;
+            border-radius: 20px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: white;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+            z-index: 200;
+        }
+
+        .event-notification.show {
+            opacity: 1;
+        }
+
+        .event-notification.bad {
+            background: linear-gradient(135deg, #dc3545, #c82333);
+        }
+
+        .event-notification.good {
+            background: linear-gradient(135deg, #28a745, #218838);
+        }
+
+        .item-drop {
+            position: absolute;
+            font-size: 2rem;
+            animation: itemFall 1s ease-in forwards;
+            pointer-events: none;
+            z-index: 150;
+        }
+
+        @keyframes itemFall {
+            0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(300px) rotate(360deg); opacity: 0; }
+        }
+
+        .confirm-dialog {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.6);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 300;
+        }
+
+        .confirm-dialog.active {
+            display: flex;
+        }
+
+        .confirm-content {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            max-width: 350px;
+            width: 90%;
+            text-align: center;
+        }
+
+        .confirm-content h3 {
+            color: #333;
+            margin-bottom: 15px;
+        }
+
+        .confirm-content p {
+            color: #666;
+            margin-bottom: 25px;
+        }
+
+        .confirm-buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+        }
+
+        .confirm-btn {
+            padding: 12px 25px;
+            font-size: 1rem;
+            font-weight: bold;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .confirm-btn.confirm {
+            background: #dc3545;
+            color: white;
+        }
+
+        .confirm-btn.cancel {
+            background: #6c757d;
+            color: white;
+        }
+
+        .confirm-btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .hammer-cursor { cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><text y="24" font-size="24">🔨</text></svg>') 16 16, auto; }
+        .hammer-cursor-axe { cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><text y="24" font-size="24">🪓</text></svg>') 16 16, auto; }
+        .hammer-cursor-mallet { cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><text y="24" font-size="24">🔧</text></svg>') 16 16, auto; }
+        .hammer-cursor-fist { cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><text y="24" font-size="24">👊</text></svg>') 16 16, auto; }
+        .hammer-cursor-sword { cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><text y="24" font-size="24">⚔️</text></svg>') 16 16, auto; }
+        .hammer-cursor-laser { cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><text y="24" font-size="24">🔫</text></svg>') 16 16, auto; }
+        .hammer-cursor-rainbow { cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><text y="24" font-size="24">🌈</text></svg>') 16 16, auto; }
+
+        .bg-default { background: linear-gradient(135deg, #4CAF50 0%, #8BC34A 100%); }
+        .bg-desert { background: linear-gradient(135deg, #F4A460 0%, #DAA520 100%); }
+        .bg-snow { background: linear-gradient(135deg, #E0FFFF 0%, #B0E0E6 100%); }
+        .bg-ocean { background: linear-gradient(135deg, #6495ED 0%, #00CED1 100%); }
+        .bg-forest { background: linear-gradient(135deg, #1B5E20 0%, #388E3C 100%); }
+        .bg-volcano { background: linear-gradient(135deg, #7F0000 0%, #B71C1C 100%); }
+        .bg-space { background: linear-gradient(135deg, #1A237E 0%, #3949AB 100%); }
+        .bg-candy { background: linear-gradient(135deg, #E91E63 0%, #FF9800 100%); }
+    </style>
+</head>
+<body>
+    <div id="startPage" class="page start-page active">
+        <h1>🔨 打地鼠</h1>
+        <p class="subtitle">快来挑战你的反应速度！</p>
+        
+        <div class="total-score">
+            <span class="icon">💰</span>
+            <span>总积分:</span>
+            <span class="value" id="totalScoreDisplay">0</span>
+        </div>
+
+        <div class="max-health">
+            <span class="icon">❤️</span>
+            <span>最大血量:</span>
+            <span class="value" id="maxHealthDisplay">3</span>
+        </div>
+
+        <button class="btn btn-start" id="startBtn">
+            <span>🎮</span>
+            <span>开始游戏</span>
+        </button>
+        
+        <button class="btn btn-skin" id="skinBtn">
+            <span>🎨</span>
+            <span>皮肤商店</span>
+        </button>
+        
+        <button class="btn btn-attributes" id="attributesBtn">
+            <span>⚡</span>
+            <span>属性升级</span>
+        </button>
+        
+        <button class="btn btn-settings" id="settingsBtn">
+            <span>⚙️</span>
+            <span>设置</span>
+        </button>
+        
+        <button class="btn btn-exit" id="exitBtn">
+            <span>🚪</span>
+            <span>退出游戏</span>
+        </button>
+    </div>
+
+    <div id="gamePage" class="page bg-default">
+        <div class="game-header">
+            <div class="game-header-item health">
+                <span class="icon">❤️</span>
+                <span class="value" id="healthDisplay">3</span>
+            </div>
+            <div class="game-header-item score">
+                <span class="icon">💰</span>
+                <span class="value" id="scoreDisplay">0</span>
+            </div>
+            <div class="game-header-item time">
+                <span class="icon">⏱️</span>
+                <span class="value" id="timeDisplay">30</span>
+            </div>
+            <div class="game-header-item health-packs">
+                <span class="icon">💊</span>
+                <span class="value" id="healthPacksDisplay">0</span>
+            </div>
+        </div>
+
+        <div class="event-notification" id="eventNotification"></div>
+        <div class="weather-overlay" id="weatherOverlay"></div>
+
+        <div class="game-area" id="gameArea">
+            <div class="hole-grid" id="holeGrid"></div>
+        </div>
+
+        <button class="stop-btn" id="stopBtn">停止游戏</button>
+        <button class="skill-btn" id="skillBtn">⚡ 技能</button>
+    </div>
+
+    <div class="modal" id="skinModal">
+        <div class="modal-content">
+            <span class="modal-close" id="skinModalClose">×</span>
+            <h2>🎨 皮肤商店</h2>
+            <div class="skin-section">
+                <h3>锤子皮肤</h3>
+                <div class="skin-grid" id="hammerSkinGrid"></div>
+            </div>
+            <div class="skin-section">
+                <h3>背景皮肤</h3>
+                <div class="skin-grid" id="backgroundSkinGrid"></div>
+            </div>
+            <div class="skin-section">
+                <h3>道具商店</h3>
+                <div class="skin-grid" id="shopItemsGrid"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="attributesModal">
+        <div class="modal-content">
+            <span class="modal-close" id="attributesModalClose">×</span>
+            <h2>⚡ 属性升级</h2>
+            <div class="attribute-section">
+                <div class="attribute-item">
+                    <div class="info">
+                        <div class="name">❤️ 最大血量</div>
+                        <div class="desc">提升游戏初始血量上限</div>
+                        <div class="level">当前等级: <span id="healthLevel">1</span> (最大 <span id="maxHealthVal">3</span> 滴血)</div>
+                    </div>
+                    <button class="upgrade-btn" id="upgradeHealthBtn">升级 (💰 100)</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="settingsModal">
+        <div class="modal-content">
+            <span class="modal-close" id="settingsModalClose">×</span>
+            <h2>⚙️ 设置</h2>
+            <div class="settings-item">
+                <label>音乐音量: <span id="volumeValue">50%</span></label>
+                <input type="range" id="volumeSlider" min="0" max="100" value="50">
+            </div>
+            <div class="settings-item">
+                <label>游戏等级</label>
+                <select id="levelSelect">
+                    <option value="1">简单</option>
+                    <option value="2">中等</option>
+                    <option value="3">困难</option>
+                </select>
+            </div>
+            <div class="settings-item">
+                <label>地鼠头像</label>
+                <select id="moleAvatarSelect">
+                    <option value="🐹">仓鼠</option>
+                    <option value="🐰">兔子</option>
+                    <option value="🐻">熊</option>
+                    <option value="🦊">狐狸</option>
+                    <option value="🐼">熊猫</option>
+                    <option value="🐨">考拉</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <div class="confirm-dialog" id="confirmDialog">
+        <div class="confirm-content">
+            <h3>⚠️ 确认停止？</h3>
+            <p>停止游戏将不会获得本次积分，确定要停止吗？</p>
+            <div class="confirm-buttons">
+                <button class="confirm-btn confirm" id="confirmStop">确定</button>
+                <button class="confirm-btn cancel" id="cancelStop">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'whackamole_data';
+        
+        const DEFAULT_DATA = {
+            totalScore: 0,
+            unlockedHammers: ['hammer-default'],
+            unlockedBackgrounds: ['bg-default'],
+            currentHammer: 'hammer-default',
+            currentBackground: 'bg-default',
+            volume: 50,
+            level: 1,
+            moleAvatar: '🐹',
+            healthPacks: 0,
+            healthLevel: 1
+        };
+
+        const SHOP_ITEMS = [
+            { id: 'health-pack', name: '血包', emoji: '💊', price: 50, desc: '按1键使用，加3滴血' }
+        ];
+
+        const HAMMER_SKINS = [
+            { id: 'hammer-default', name: '默认', emoji: '🔨', price: 0, skill: '无', skillDesc: '普通锤子' },
+            { id: 'hammer-axe', name: '斧头', emoji: '🪓', price: 50, skill: '范围打击', skillDesc: '点击时同时击中相邻洞的地鼠' },
+            { id: 'hammer-mallet', name: '木槌', emoji: '🔧', price: 100, skill: '眩晕', skillDesc: '使地鼠停留时间延长50%' },
+            { id: 'hammer-fist', name: '拳头', emoji: '👊', price: 150, skill: '连击', skillDesc: '连续击中地鼠获得额外积分' },
+            { id: 'hammer-sword', name: '圣剑', emoji: '⚔️', price: 250, skill: '神圣打击', skillDesc: '对金色地鼠造成双倍伤害' },
+            { id: 'hammer-laser', name: '激光枪', emoji: '🔫', price: 350, skill: '穿透射击', skillDesc: '子弹穿过一排地鼠' },
+            { id: 'hammer-rainbow', name: '彩虹锤', emoji: '🌈', price: 500, skill: '幸运祝福', skillDesc: '每次击中随机获得1-5积分' }
+        ];
+
+        const BACKGROUND_SKINS = [
+            { id: 'bg-default', name: '草地', emoji: '🌿', price: 0, weather: 'sunshine' },
+            { id: 'bg-desert', name: '沙漠', emoji: '🏜️', price: 80, weather: 'sunshine' },
+            { id: 'bg-snow', name: '雪地', emoji: '❄️', price: 120, weather: 'snow' },
+            { id: 'bg-ocean', name: '海洋', emoji: '🌊', price: 200, weather: 'rain' },
+            { id: 'bg-forest', name: '森林', emoji: '🌲', price: 300, weather: 'fog' },
+            { id: 'bg-volcano', name: '火山', emoji: '🌋', price: 400, weather: 'lightning' },
+            { id: 'bg-space', name: '太空', emoji: '🌌', price: 600, weather: 'stars' },
+            { id: 'bg-candy', name: '糖果', emoji: '🍬', price: 800, weather: 'rainbow' }
+        ];
+
+        const LEVEL_CONFIG = {
+            1: { moleInterval: 1200, bombChance: 0.15, goldenChance: 0.08 },
+            2: { moleInterval: 900, bombChance: 0.2, goldenChance: 0.1 },
+            3: { moleInterval: 600, bombChance: 0.25, goldenChance: 0.12 }
+        };
+
+        let gameData = loadData();
+        let currentScore = 0;
+        let health = 3;
+        let maxHealth = 3;
+        let timeLeft = 30;
+        let isGameActive = false;
+        let gameTimer = null;
+        let spawnTimer = null;
+        let eventTimer = null;
+        let isDoublePoints = false;
+        let activeMoles = new Set();
+        let comboCount = 0;
+        let skillCooldown = 0;
+        let skillTimer = null;
+        let healthPacks = 0;
+
+        function loadData() {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) {
+                return { ...DEFAULT_DATA, ...JSON.parse(saved) };
+            }
+            return { ...DEFAULT_DATA };
+        }
+
+        function saveData() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(gameData));
+        }
+
+        function updateTotalScoreDisplay() {
+            document.getElementById('totalScoreDisplay').textContent = gameData.totalScore;
+        }
+
+        function updateMaxHealthDisplay() {
+            maxHealth = 3 + (gameData.healthLevel - 1) * 2;
+            document.getElementById('maxHealthDisplay').textContent = maxHealth;
+            document.getElementById('healthLevel').textContent = gameData.healthLevel;
+            document.getElementById('maxHealthVal').textContent = maxHealth;
+        }
+
+        function applyHammerSkin() {
+            const gameArea = document.getElementById('gameArea');
+            gameArea.classList.remove('hammer-cursor', 'hammer-cursor-axe', 'hammer-cursor-mallet', 'hammer-cursor-fist', 'hammer-cursor-sword', 'hammer-cursor-laser', 'hammer-cursor-rainbow');
+            
+            switch(gameData.currentHammer) {
+                case 'hammer-default': gameArea.classList.add('hammer-cursor'); break;
+                case 'hammer-axe': gameArea.classList.add('hammer-cursor-axe'); break;
+                case 'hammer-mallet': gameArea.classList.add('hammer-cursor-mallet'); break;
+                case 'hammer-fist': gameArea.classList.add('hammer-cursor-fist'); break;
+                case 'hammer-sword': gameArea.classList.add('hammer-cursor-sword'); break;
+                case 'hammer-laser': gameArea.classList.add('hammer-cursor-laser'); break;
+                case 'hammer-rainbow': gameArea.classList.add('hammer-cursor-rainbow'); break;
+            }
+        }
+
+        function applyBackgroundSkin() {
+            const gamePage = document.getElementById('gamePage');
+            gamePage.classList.remove('bg-default', 'bg-desert', 'bg-snow', 'bg-ocean', 'bg-forest', 'bg-volcano', 'bg-space', 'bg-candy');
+            gamePage.classList.add(gameData.currentBackground);
+        }
+
+        function initSkinModal() {
+            const hammerGrid = document.getElementById('hammerSkinGrid');
+            hammerGrid.innerHTML = '';
+            
+            HAMMER_SKINS.forEach(skin => {
+                const isUnlocked = gameData.unlockedHammers.includes(skin.id);
+                const isSelected = gameData.currentHammer === skin.id;
+                
+                const item = document.createElement('div');
+                item.className = `skin-item ${isSelected ? 'selected' : ''} ${!isUnlocked ? 'locked' : ''}`;
+                item.innerHTML = `
+                    <div class="emoji">${skin.emoji}</div>
+                    <div class="name">${skin.name}</div>
+                    <div class="skill">⚡ ${skin.skill}</div>
+                    <div class="skill-desc">${skin.skillDesc}</div>
+                    <div class="price">${isUnlocked ? (isSelected ? '已装备' : '装备') : `💰 ${skin.price}`}</div>
+                `;
+                
+                item.addEventListener('click', () => {
+                    if (isUnlocked) {
+                        gameData.currentHammer = skin.id;
+                        saveData();
+                        applyHammerSkin();
+                        initSkinModal();
+                    } else if (gameData.totalScore >= skin.price) {
+                        gameData.totalScore -= skin.price;
+                        gameData.unlockedHammers.push(skin.id);
+                        gameData.currentHammer = skin.id;
+                        saveData();
+                        updateTotalScoreDisplay();
+                        applyHammerSkin();
+                        initSkinModal();
+                    }
+                });
+                
+                hammerGrid.appendChild(item);
+            });
+
+            const bgGrid = document.getElementById('backgroundSkinGrid');
+            bgGrid.innerHTML = '';
+            
+            BACKGROUND_SKINS.forEach(skin => {
+                const isUnlocked = gameData.unlockedBackgrounds.includes(skin.id);
+                const isSelected = gameData.currentBackground === skin.id;
+                
+                const item = document.createElement('div');
+                item.className = `skin-item ${isSelected ? 'selected' : ''} ${!isUnlocked ? 'locked' : ''}`;
+                item.innerHTML = `
+                    <div class="emoji">${skin.emoji}</div>
+                    <div class="name">${skin.name}</div>
+                    <div class="skill-desc">天气效果: ${skin.weather === 'sunshine' ? '☀️ 阳光' : skin.weather === 'snow' ? '❄️ 下雪' : skin.weather === 'rain' ? '🌧️ 下雨' : skin.weather === 'fog' ? '🌫️ 大雾' : skin.weather === 'lightning' ? '⚡ 雷电' : skin.weather === 'stars' ? '⭐ 星空' : '🌈 彩虹'}</div>
+                    <div class="price">${isUnlocked ? (isSelected ? '已装备' : '装备') : `💰 ${skin.price}`}</div>
+                `;
+                
+                item.addEventListener('click', () => {
+                    if (isUnlocked) {
+                        gameData.currentBackground = skin.id;
+                        saveData();
+                        applyBackgroundSkin();
+                        initSkinModal();
+                    } else if (gameData.totalScore >= skin.price) {
+                        gameData.totalScore -= skin.price;
+                        gameData.unlockedBackgrounds.push(skin.id);
+                        gameData.currentBackground = skin.id;
+                        saveData();
+                        updateTotalScoreDisplay();
+                        applyBackgroundSkin();
+                        initSkinModal();
+                    }
+                });
+                
+                bgGrid.appendChild(item);
+            });
+
+            const shopGrid = document.getElementById('shopItemsGrid');
+            shopGrid.innerHTML = '';
+            
+            SHOP_ITEMS.forEach(item => {
+                const shopItem = document.createElement('div');
+                shopItem.className = `skin-item`;
+                shopItem.innerHTML = `
+                    <div class="emoji">${item.emoji}</div>
+                    <div class="name">${item.name}</div>
+                    <div class="skill-desc">${item.desc}</div>
+                    <div class="price">数量: ${gameData.healthPacks} | 💰 ${item.price}</div>
+                `;
+                
+                shopItem.addEventListener('click', () => {
+                    if (gameData.totalScore >= item.price) {
+                        if (item.id === 'health-pack') {
+                            gameData.healthPacks++;
+                            gameData.totalScore -= item.price;
+                        }
+                        saveData();
+                        updateTotalScoreDisplay();
+                        initSkinModal();
+                    }
+                });
+                
+                shopGrid.appendChild(shopItem);
+            });
+        }
+
+        function initAttributesModal() {
+            updateMaxHealthDisplay();
+            
+            const upgradeBtn = document.getElementById('upgradeHealthBtn');
+            const maxLevel = 5;
+            
+            if (gameData.healthLevel >= maxLevel) {
+                upgradeBtn.disabled = true;
+                upgradeBtn.textContent = '已满级';
+            } else {
+                upgradeBtn.disabled = false;
+                upgradeBtn.textContent = `升级 (💰 ${gameData.healthLevel * 100})`;
+            }
+            
+            upgradeBtn.addEventListener('click', () => {
+                const cost = gameData.healthLevel * 100;
+                if (gameData.totalScore >= cost && gameData.healthLevel < maxLevel) {
+                    gameData.totalScore -= cost;
+                    gameData.healthLevel++;
+                    saveData();
+                    updateTotalScoreDisplay();
+                    updateMaxHealthDisplay();
+                    initAttributesModal();
+                }
+            });
+        }
+
+        function initSettingsModal() {
+            document.getElementById('volumeSlider').value = gameData.volume;
+            document.getElementById('volumeValue').textContent = `${gameData.volume}%`;
+            document.getElementById('levelSelect').value = gameData.level;
+            document.getElementById('moleAvatarSelect').value = gameData.moleAvatar;
+        }
+
+        function initHoles() {
+            const grid = document.getElementById('holeGrid');
+            grid.innerHTML = '';
+            
+            for (let i = 0; i < 16; i++) {
+                const hole = document.createElement('div');
+                hole.className = 'hole';
+                hole.dataset.index = i;
+                
+                const mole = document.createElement('div');
+                mole.className = 'mole';
+                mole.dataset.index = i;
+                
+                hole.appendChild(mole);
+                grid.appendChild(hole);
+            }
+        }
+
+        function spawnMole() {
+            if (!isGameActive || health <= 0) return;
+
+            const holes = document.querySelectorAll('.hole');
+            const emptyHoles = [];
+
+            holes.forEach(hole => {
+                const mole = hole.querySelector('.mole');
+                if (!mole.classList.contains('active')) {
+                    emptyHoles.push(hole);
+                }
+            });
+
+            if (emptyHoles.length === 0) return;
+            const hole = emptyHoles[Math.floor(Math.random() * emptyHoles.length)];
+            const mole = hole.querySelector('.mole');
+            const rand = Math.random();
+            const config = LEVEL_CONFIG[gameData.level];
+            if (rand < config.bombChance) {
+                mole.textContent = '💣';
+                mole.dataset.type = 'bomb';
+            } else if (rand < config.bombChance + config.goldenChance) {
+                mole.textContent = '⭐';
+                mole.dataset.type = 'golden';
+            } else {
+                mole.textContent = gameData.moleAvatar;
+                mole.dataset.type = 'normal';
+            }
+            mole.classList.add('active');
+            const stay = (gameData.currentHammer === 'hammer-mallet' ? 1800 : 1200);
+            const moleId = setTimeout(() => {
+                mole.classList.remove('active', 'hit');
+                mole.textContent = '';
+                delete mole.dataset.type;
+            }, stay);
+            activeMoles.add(moleId);
+        }
+
+        function hitMole(mole) {
+            if (!mole.classList.contains('active') || mole.classList.contains('hit')) return;
+            mole.classList.add('hit');
+            const type = mole.dataset.type;
+            let points = 0;
+            if (type === 'normal') {
+                points = isDoublePoints ? 2 : 1;
+                comboCount++;
+            } else if (type === 'golden') {
+                points = (isDoublePoints ? 10 : 5);
+                comboCount++;
+            } else if (type === 'bomb') {
+                health = Math.max(0, health - 1);
+                comboCount = 0;
+                updateHealthDisplay();
+                if (health <= 0) endGame();
+            }
+            if (points > 0) {
+                currentScore += points;
+                gameData.totalScore += points;
+                saveData();
+                updateScoreDisplay();
+                updateTotalScoreDisplay();
+            }
+            setTimeout(() => {
+                mole.classList.remove('active', 'hit');
+                mole.textContent = '';
+                delete mole.dataset.type;
+            }, 250);
+        }
+
+        function updateScoreDisplay() {
+            const el = document.getElementById('scoreDisplay');
+            if (el) el.textContent = currentScore;
+        }
+
+        function updateHealthDisplay() {
+            const hearts = document.querySelectorAll('.heart');
+            // Visual feedback only
+        }
+
+        function startGame() {
+            currentScore = 0;
+            health = maxHealth;
+            timeLeft = 30;
+            isGameActive = true;
+            comboCount = 0;
+            updateScoreDisplay();
+            document.getElementById('timeDisplay').textContent = timeLeft;
+            showGamePage();
+            initHoles();
+            // Attach click handlers to moles
+            document.querySelectorAll('.mole').forEach(m => {
+                m.onclick = (e) => { e.stopPropagation(); hitMole(m); };
+            });
+            spawnTimer = setInterval(spawnMole, LEVEL_CONFIG[gameData.level].moleInterval);
+            gameTimer = setInterval(() => {
+                timeLeft--;
+                document.getElementById('timeDisplay').textContent = timeLeft;
+                if (timeLeft <= 0) endGame();
+            }, 1000);
+            // Spawn first mole immediately
+            setTimeout(spawnMole, 300);
+        }
+
+        function endGame() {
+            isGameActive = false;
+            clearInterval(spawnTimer);
+            clearInterval(gameTimer);
+            document.querySelectorAll('.mole').forEach(m => {
+                m.classList.remove('active', 'hit');
+                m.textContent = '';
+            });
+            showStartPage();
+            updateTotalScoreDisplay();
+            showGameResult(`游戏结束!本次得分: ${currentScore}`);
+        }
+
+        function showGameResult(msg) {
+            let el = document.getElementById('gameResultToast');
+            if (!el) {
+                el = document.createElement('div');
+                el.id = 'gameResultToast';
+                el.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,0.85);color:#fff;padding:24px 36px;border-radius:16px;font-size:20px;font-weight:bold;z-index:99999;box-shadow:0 8px 24px rgba(0,0,0,0.4);';
+                document.body.appendChild(el);
+            }
+            el.textContent = msg;
+            el.style.display = 'block';
+            setTimeout(() => { el.style.display = 'none'; }, 2500);
+        }
+
+        function showGamePage() {
+            document.getElementById('startPage').classList.remove('active');
+            document.getElementById('gamePage').classList.add('active');
+        }
+
+        function showStartPage() {
+            document.getElementById('startPage').classList.add('active');
+            document.getElementById('gamePage').classList.remove('active');
+        }
+
+        // ===== Initialization =====
+        document.addEventListener('DOMContentLoaded', () => {
+            updateTotalScoreDisplay();
+            updateMaxHealthDisplay();
+            applyHammerSkin();
+            applyBackgroundSkin();
+
+            document.getElementById('startBtn').addEventListener('click', startGame);
+            document.getElementById('stopBtn').addEventListener('click', () => {
+                if (isGameActive) endGame();
+                else showStartPage();
+            });
+            document.getElementById('exitBtn').addEventListener('click', () => {
+                if (isGameActive) endGame();
+                else if (window.history.length > 1) window.history.back();
+            });
+
+            // Modal wiring
+            document.getElementById('skinBtn').addEventListener('click', () => {
+                initSkinModal();
+                document.getElementById('skinModal').classList.add('active');
+            });
+            document.getElementById('skinModalClose').addEventListener('click', () => {
+                document.getElementById('skinModal').classList.remove('active');
+            });
+            document.getElementById('attributesBtn').addEventListener('click', () => {
+                initAttributesModal();
+                document.getElementById('attributesModal').classList.add('active');
+            });
+            document.getElementById('attributesModalClose').addEventListener('click', () => {
+                document.getElementById('attributesModal').classList.remove('active');
+            });
+            document.getElementById('settingsBtn').addEventListener('click', () => {
+                initSettingsModal();
+                document.getElementById('settingsModal').classList.add('active');
+            });
+            document.getElementById('settingsModalClose').addEventListener('click', () => {
+                document.getElementById('settingsModal').classList.remove('active');
+            });
+
+            // Settings change handlers
+            document.getElementById('volumeSlider').addEventListener('input', (e) => {
+                gameData.volume = parseInt(e.target.value);
+                document.getElementById('volumeValue').textContent = gameData.volume + '%';
+                saveData();
+            });
+            document.getElementById('levelSelect').addEventListener('change', (e) => {
+                gameData.level = parseInt(e.target.value);
+                saveData();
+            });
+            document.getElementById('moleAvatarSelect').addEventListener('change', (e) => {
+                gameData.moleAvatar = e.target.value;
+                saveData();
+            });
+        });
+    </script>
+</body>
+</html>

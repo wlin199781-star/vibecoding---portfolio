@@ -1,0 +1,1369 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>记忆翻牌游戏</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+
+        #game-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .page {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.3s ease, opacity 0.3s ease;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .page.active {
+            opacity: 1;
+            pointer-events: auto;
+            z-index: 10;
+        }
+
+        .btn {
+            padding: 15px 40px;
+            font-size: 18px;
+            font-weight: bold;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin: 10px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(45deg, #ff6b6b, #ee5a24);
+            color: white;
+            box-shadow: 0 5px 20px rgba(255, 107, 107, 0.4);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(255, 107, 107, 0.5);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(45deg, #00d2d3, #1dd1a1);
+            color: white;
+            box-shadow: 0 5px 20px rgba(0, 210, 211, 0.4);
+        }
+
+        .btn-secondary:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(0, 210, 211, 0.5);
+        }
+
+        .btn-settings {
+            background: linear-gradient(45deg, #54a0ff, #5f27cd);
+            color: white;
+            box-shadow: 0 5px 20px rgba(84, 160, 255, 0.4);
+        }
+
+        .btn-settings:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(84, 160, 255, 0.5);
+        }
+
+        .btn-shop {
+            background: linear-gradient(45deg, #ff9ff3, #f368e0);
+            color: white;
+            box-shadow: 0 5px 20px rgba(255, 159, 243, 0.4);
+        }
+
+        .btn-shop:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(255, 159, 243, 0.5);
+        }
+
+        .btn-exit {
+            background: linear-gradient(45deg, #636e72, #2d3436);
+            color: white;
+            box-shadow: 0 5px 20px rgba(99, 110, 114, 0.4);
+        }
+
+        .btn-exit:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(99, 110, 114, 0.5);
+        }
+
+        .btn-back {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            padding: 10px 25px;
+            font-size: 14px;
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .btn-back:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .title {
+            font-size: 48px;
+            color: white;
+            text-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .subtitle {
+            font-size: 24px;
+            color: rgba(255, 255, 255, 0.8);
+            margin-bottom: 50px;
+            text-align: center;
+        }
+
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            gap: 15px;
+            padding: 20px;
+            max-width: 600px;
+            width: 90%;
+        }
+
+        .card {
+            aspect-ratio: 1;
+            perspective: 1000px;
+            cursor: pointer;
+        }
+
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+        }
+
+        .card.flipped .card-inner {
+            transform: rotateY(180deg);
+        }
+
+        .card.matched .card-inner {
+            transform: rotateY(180deg);
+            animation: pulse 0.5s ease;
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 48px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+        }
+
+        .card-front {
+            background: linear-gradient(145deg, #fff, #f0f0f0);
+            transform: rotateY(180deg);
+        }
+
+        .card-back {
+            background: linear-gradient(145deg, #667eea, #764ba2);
+            font-size: 36px;
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: rotateY(180deg) scale(1); }
+            50% { transform: rotateY(180deg) scale(1.1); }
+        }
+
+        .game-info {
+            display: flex;
+            justify-content: space-between;
+            width: 90%;
+            max-width: 600px;
+            margin-bottom: 20px;
+            color: white;
+            font-size: 18px;
+        }
+
+        .info-item {
+            background: rgba(255, 255, 255, 0.15);
+            padding: 10px 20px;
+            border-radius: 25px;
+            backdrop-filter: blur(10px);
+        }
+
+        .settings-panel {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(20px);
+            padding: 40px;
+            border-radius: 25px;
+            width: 90%;
+            max-width: 400px;
+            color: white;
+        }
+
+        .setting-item {
+            margin-bottom: 30px;
+        }
+
+        .setting-label {
+            display: block;
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+
+        .volume-slider {
+            width: 100%;
+            height: 8px;
+            border-radius: 4px;
+            background: rgba(255, 255, 255, 0.3);
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        .volume-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #ff6b6b;
+            cursor: pointer;
+        }
+
+        .difficulty-buttons {
+            display: flex;
+            gap: 10px;
+        }
+
+        .diff-btn {
+            flex: 1;
+            padding: 10px;
+            border-radius: 10px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .diff-btn.active {
+            background: #ff6b6b;
+            border-color: #ff6b6b;
+        }
+
+        .mode-buttons {
+            display: flex;
+            gap: 10px;
+        }
+
+        .mode-btn {
+            flex: 1;
+            padding: 10px;
+            border-radius: 10px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .mode-btn.active {
+            background: #00d2d3;
+            border-color: #00d2d3;
+        }
+
+        .shop-panel {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(20px);
+            padding: 30px;
+            border-radius: 25px;
+            width: 90%;
+            max-width: 800px;
+            color: white;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .shop-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+
+        .shop-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .shop-tab {
+            padding: 10px 20px;
+            border-radius: 20px;
+            border: none;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .shop-tab.active {
+            background: #ff9ff3;
+        }
+
+        .item-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 20px;
+        }
+
+        .shop-item {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 15px;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .shop-item:hover {
+            transform: translateY(-5px);
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .shop-item.bought {
+            opacity: 0.6;
+            pointer-events: none;
+        }
+
+        .item-icon {
+            font-size: 40px;
+            margin-bottom: 10px;
+        }
+
+        .item-name {
+            font-size: 14px;
+            margin-bottom: 5px;
+        }
+
+        .item-price {
+            font-size: 16px;
+            color: #ffd93d;
+            margin-bottom: 10px;
+        }
+
+        .buy-btn {
+            padding: 8px 20px;
+            border-radius: 20px;
+            border: none;
+            background: #ff6b6b;
+            color: white;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.3s ease;
+        }
+
+        .buy-btn:hover {
+            background: #ee5a24;
+        }
+
+        .buy-btn:disabled {
+            background: #636e72;
+            cursor: not-allowed;
+        }
+
+        .skills-bar {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 15px;
+            z-index: 100;
+        }
+
+        .skill-btn {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            font-size: 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .skill-btn.available {
+            border-color: #00d2d3;
+            background: rgba(0, 210, 211, 0.3);
+        }
+
+        .skill-btn:active {
+            transform: scale(0.9);
+        }
+
+        .weather-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+        }
+
+        .weather-overlay.active {
+            opacity: 0.3;
+        }
+
+        .rain {
+            background: linear-gradient(to bottom, transparent, rgba(174, 194, 224, 0.3));
+            animation: rain 1s linear infinite;
+        }
+
+        .snow {
+            background: radial-gradient(circle, rgba(255,255,255,0.8) 1px, transparent 1px);
+            background-size: 20px 20px;
+            animation: snow 3s linear infinite;
+        }
+
+        .fog {
+            background: rgba(200, 200, 200, 0.4);
+        }
+
+        @keyframes rain {
+            0% { background-position: 0 0; }
+            100% { background-position: 0 100px; }
+        }
+
+        @keyframes snow {
+            0% { background-position: 0 0; }
+            100% { background-position: 20px 20px; }
+        }
+
+        .notification {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 20px 40px;
+            border-radius: 15px;
+            font-size: 20px;
+            z-index: 200;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        .notification.show {
+            opacity: 1;
+        }
+
+        .turn-indicator {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.2);
+            padding: 10px 20px;
+            border-radius: 20px;
+            color: white;
+            font-size: 16px;
+            backdrop-filter: blur(10px);
+        }
+
+        .placing-mode {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 30px 50px;
+            border-radius: 20px;
+            font-size: 24px;
+            z-index: 150;
+            text-align: center;
+        }
+
+        .placing-mode button {
+            margin-top: 20px;
+            padding: 10px 30px;
+            border-radius: 25px;
+            border: none;
+            background: #00d2d3;
+            color: white;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        .emoji-preview {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 15px;
+            font-size: 30px;
+        }
+
+        @media (max-width: 480px) {
+            .title {
+                font-size: 32px;
+            }
+            
+            .subtitle {
+                font-size: 18px;
+            }
+            
+            .btn {
+                padding: 12px 30px;
+                font-size: 16px;
+            }
+            
+            .game-board {
+                gap: 10px;
+                padding: 15px;
+            }
+            
+            .card-face {
+                font-size: 32px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <div id="weather-overlay" class="weather-overlay"></div>
+        <div id="notification" class="notification"></div>
+
+        <div id="login-page" class="page active">
+            <h1 class="title">🎮 记忆翻牌</h1>
+            <p class="subtitle">请登录开始游戏</p>
+            <div style="background: rgba(255, 255, 255, 0.15); backdrop-filter: blur(20px); padding: 40px; border-radius: 25px; color: white;">
+                <input type="text" id="login-id" placeholder="输入你的ID" style="width: 250px; padding: 15px; border-radius: 10px; border: none; margin-bottom: 20px; font-size: 16px;">
+                <br>
+                <button class="btn btn-primary" onclick="login()">登录</button>
+            </div>
+        </div>
+
+        <div id="start-page" class="page">
+            <h1 class="title">🎮 记忆翻牌</h1>
+            <p class="subtitle">欢迎, <span id="player-name">玩家</span></p>
+            <div>
+                <button class="btn btn-primary" onclick="startGame()">开始游戏</button>
+                <br>
+                <button class="btn btn-secondary" onclick="showLeaderboard()">🏆 排行榜</button>
+                <br>
+                <button class="btn btn-settings" onclick="showSettings()">设置</button>
+                <br>
+                <button class="btn btn-shop" onclick="showShop()">商店</button>
+                <br>
+                <button class="btn btn-exit" onclick="exitGame()">退出游戏</button>
+            </div>
+            <div style="position: absolute; bottom: 20px; color: white; font-size: 14px;">
+                积分: <span id="total-score">0</span>
+            </div>
+        </div>
+
+        <div id="game-page" class="page">
+            <button class="btn btn-back" onclick="backToStart()">返回</button>
+            <div id="turn-indicator" class="turn-indicator" style="display: none;"></div>
+            <div class="game-info">
+                <div class="info-item">得分: <span id="score">0</span></div>
+                <div class="info-item">步数: <span id="moves">0</span></div>
+                <div class="info-item">时间: <span id="time">00:00</span></div>
+            </div>
+            <div class="game-board" id="game-board"></div>
+            <div id="skills-bar" class="skills-bar" style="display: none;">
+                <button class="skill-btn" onclick="useSkill(0)" id="skill-1">1️⃣</button>
+                <button class="skill-btn" onclick="useSkill(1)" id="skill-2">2️⃣</button>
+                <button class="skill-btn" onclick="useSkill(2)" id="skill-3">3️⃣</button>
+                <button class="skill-btn" onclick="useSkill(3)" id="skill-4">4️⃣</button>
+            </div>
+        </div>
+
+        <div id="settings-page" class="page">
+            <button class="btn btn-back" onclick="backToStart()">返回</button>
+            <h1 class="title">⚙️ 设置</h1>
+            <div class="settings-panel">
+                <div class="setting-item">
+                    <label class="setting-label">音量</label>
+                    <input type="range" class="volume-slider" id="volume-slider" min="0" max="100" value="50">
+                </div>
+                <div class="setting-item">
+                    <label class="setting-label">难度</label>
+                    <div class="difficulty-buttons">
+                        <button class="diff-btn active" onclick="setDifficulty('easy')">简单</button>
+                        <button class="diff-btn" onclick="setDifficulty('medium')">中等</button>
+                        <button class="diff-btn" onclick="setDifficulty('hard')">困难</button>
+                    </div>
+                </div>
+                <div class="setting-item">
+                    <label class="setting-label">游戏模式</label>
+                    <div class="mode-buttons">
+                        <button class="mode-btn active" onclick="setMode('single')">单人</button>
+                        <button class="mode-btn" onclick="setMode('double')">双人</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="shop-page" class="page">
+            <button class="btn btn-back" onclick="backToStart()">返回</button>
+            <div class="shop-panel">
+                <div class="shop-header">
+                    <h2 style="font-size: 24px;">🛒 商店</h2>
+                    <div style="font-size: 18px; color: #ffd93d;">💰 积分: <span id="shop-score">0</span></div>
+                </div>
+                <div class="shop-tabs">
+                    <button class="shop-tab active" onclick="showShopTab('skins')">皮肤</button>
+                    <button class="shop-tab" onclick="showShopTab('skills')">技能</button>
+                    <button class="shop-tab" onclick="showShopTab('backgrounds')">背景</button>
+                    <button class="shop-tab" onclick="showShopTab('items')">道具</button>
+                </div>
+                <div id="shop-content" class="item-grid"></div>
+            </div>
+        </div>
+
+        <div id="leaderboard-page" class="page">
+            <button class="btn btn-back" onclick="backToStart()">返回</button>
+            <h1 class="title">🏆 排行榜</h1>
+            <div style="background: rgba(255, 255, 255, 0.15); backdrop-filter: blur(20px); padding: 40px; border-radius: 25px; color: white; width: 90%; max-width: 500px;">
+                <div id="leaderboard-list" style="display: flex; flex-direction: column; gap: 15px;">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const EMOJIS = ['🎮', '🎯', '🎨', '🎵', '🎭', '🎪'];
+        const SKINS = [
+            { id: 'classic', name: '经典', price: 0, emoji: '🃏', skill: null },
+            { id: 'neon', name: '霓虹', price: 100, emoji: '✨', skill: 'hint' },
+            { id: 'cute', name: '可爱', price: 150, emoji: '🐰', skill: 'freeze' },
+            { id: 'dark', name: '暗黑', price: 200, emoji: '🦇', skill: 'reveal' },
+            { id: 'gold', name: '黄金', price: 300, emoji: '👑', skill: 'double' }
+        ];
+        const SKILLS = [
+            { id: 'hint', name: '提示', price: 50, icon: '💡', desc: '显示一对匹配的牌' },
+            { id: 'freeze', name: '冻结', price: 80, icon: '❄️', desc: '冻结对手5秒' },
+            { id: 'reveal', name: '透视', price: 100, icon: '👁️', desc: '显示所有牌2秒' },
+            { id: 'double', name: '双倍', price: 150, icon: '💎', desc: '本次配对得双倍分' }
+        ];
+        const BACKGROUNDS = [
+            { id: 'default', name: '默认', price: 0, weather: null },
+            { id: 'rain', name: '雨天', price: 100, weather: 'rain' },
+            { id: 'snow', name: '雪天', price: 150, weather: 'snow' },
+            { id: 'fog', name: '迷雾', price: 200, weather: 'fog' }
+        ];
+        const ITEMS = [
+            { id: 'extra_turn', name: '额外回合', price: 30, icon: '🔄', desc: '多一次翻牌机会' },
+            { id: 'score_boost', name: '积分加成', price: 50, icon: '📈', desc: '+50积分' }
+        ];
+
+        const AI_PLAYERS = [
+            { id: 'AI_1', name: '🤖 智能机器人', score: 2500 },
+            { id: 'AI_2', name: '🎯 精准大师', score: 2100 },
+            { id: 'AI_3', name: '⚡ 闪电手', score: 1800 },
+            { id: 'AI_4', name: '🧠 记忆王者', score: 1500 },
+            { id: 'AI_5', name: '🌟 新手达人', score: 1200 }
+        ];
+
+        let gameState = {
+            playerId: '',
+            score: 0,
+            totalScore: 0,
+            moves: 0,
+            time: 0,
+            isPlaying: false,
+            isProcessing: false,
+            flippedCards: [],
+            matchedPairs: 0,
+            difficulty: 'easy',
+            mode: 'single',
+            currentPlayer: 1,
+            players: [
+                { name: '玩家1', score: 0, cards: [] },
+                { name: '玩家2', score: 0, cards: [] }
+            ],
+            isPlacing: false,
+            placedCards: [],
+            selectedSkin: 'classic',
+            boughtSkins: ['classic'],
+            boughtSkills: [],
+            selectedBackground: 'default',
+            boughtBackgrounds: ['default'],
+            skillCooldowns: [0, 0, 0, 0],
+            volume: 0.5,
+            timerInterval: null,
+            leaderboard: []
+        };
+
+        function loadGameState() {
+            const saved = localStorage.getItem('memoryGameState');
+            if (saved) {
+                gameState = { ...gameState, ...JSON.parse(saved) };
+            }
+            loadLeaderboard();
+            updateScoreDisplay();
+        }
+
+        function loadLeaderboard() {
+            const saved = localStorage.getItem('memoryGameLeaderboard');
+            if (saved) {
+                gameState.leaderboard = JSON.parse(saved);
+            } else {
+                gameState.leaderboard = [...AI_PLAYERS];
+            }
+        }
+
+        function saveLeaderboard() {
+            localStorage.setItem('memoryGameLeaderboard', JSON.stringify(gameState.leaderboard));
+        }
+
+        function login() {
+            const input = document.getElementById('login-id');
+            const id = input.value.trim();
+            if (!id) {
+                showNotification('请输入ID！');
+                return;
+            }
+            gameState.playerId = id;
+            document.getElementById('player-name').textContent = id;
+            showPage('start-page');
+            saveGameState();
+        }
+
+        function saveGameState() {
+            localStorage.setItem('memoryGameState', JSON.stringify(gameState));
+        }
+
+        function updateScoreDisplay() {
+            document.getElementById('total-score').textContent = gameState.totalScore;
+            document.getElementById('shop-score').textContent = gameState.totalScore;
+        }
+
+        function showPage(pageId) {
+            document.querySelectorAll('.page').forEach(page => {
+                page.classList.remove('active');
+            });
+            document.getElementById(pageId).classList.add('active');
+        }
+
+        function startGame() {
+            if (gameState.mode === 'double') {
+                startDoublePlayerGame();
+            } else {
+                initGame();
+                showPage('game-page');
+            }
+        }
+
+        function startDoublePlayerGame() {
+            gameState.isPlacing = true;
+            gameState.currentPlayer = 1;
+            gameState.players[0].cards = [];
+            gameState.players[1].cards = [];
+            
+            const placingDiv = document.createElement('div');
+            placingDiv.className = 'placing-mode';
+            placingDiv.innerHTML = `
+                <div>玩家1 - 请放置牌</div>
+                <div class="emoji-preview">${EMOJIS.join(' ')}</div>
+                <button onclick="finishPlacing(1)">完成放置</button>
+            `;
+            document.getElementById('game-container').appendChild(placingDiv);
+            
+            initBoardForPlacing();
+            showPage('game-page');
+        }
+
+        function initBoardForPlacing() {
+            const board = document.getElementById('game-board');
+            board.innerHTML = '';
+            
+            const cards = [...EMOJIS, ...EMOJIS];
+            
+            for (let i = 0; i < cards.length; i++) {
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.dataset.index = i;
+                card.dataset.emoji = cards[i];
+                card.innerHTML = `
+                    <div class="card-inner">
+                        <div class="card-face card-front">${cards[i]}</div>
+                        <div class="card-face card-back">?</div>
+                    </div>
+                `;
+                card.addEventListener('click', () => handlePlacingClick(card));
+                board.appendChild(card);
+            }
+        }
+
+        function handlePlacingClick(card) {
+            if (!gameState.isPlacing) return;
+            
+            const emoji = card.dataset.emoji;
+            const playerCards = gameState.players[gameState.currentPlayer - 1].cards;
+            
+            if (playerCards.includes(emoji)) {
+                showNotification('你已经放置过这个牌了！');
+                return;
+            }
+            
+            playerCards.push(emoji);
+            card.style.opacity = '0.5';
+            card.style.pointerEvents = 'none';
+            
+            if (playerCards.length === EMOJIS.length) {
+                showNotification('你已放置完所有牌！');
+            }
+        }
+
+        function finishPlacing(player) {
+            const playerCards = gameState.players[player - 1].cards;
+            if (playerCards.length !== EMOJIS.length) {
+                showNotification('请放置完所有牌！');
+                return;
+            }
+            
+            document.querySelector('.placing-mode').remove();
+            
+            if (player === 1) {
+                gameState.currentPlayer = 2;
+                
+                const placingDiv = document.createElement('div');
+                placingDiv.className = 'placing-mode';
+                placingDiv.innerHTML = `
+                    <div>玩家2 - 请放置牌</div>
+                    <div class="emoji-preview">${EMOJIS.join(' ')}</div>
+                    <button onclick="finishPlacing(2)">完成放置</button>
+                `;
+                document.getElementById('game-container').appendChild(placingDiv);
+                
+                const cards = document.querySelectorAll('.card');
+                cards.forEach(card => {
+                    card.style.opacity = '1';
+                    card.style.pointerEvents = 'auto';
+                });
+            } else {
+                gameState.isPlacing = false;
+                initGame();
+            }
+        }
+
+        function initGame() {
+            gameState.score = 0;
+            gameState.moves = 0;
+            gameState.time = 0;
+            gameState.isPlaying = false;
+            gameState.isProcessing = false;
+            gameState.flippedCards = [];
+            gameState.matchedPairs = 0;
+            
+            updateGameInfo();
+            createBoard();
+            updateWeather();
+            updateSkillsBar();
+            
+            if (gameState.mode === 'double') {
+                document.getElementById('turn-indicator').style.display = 'block';
+                updateTurnIndicator();
+            }
+            
+            const allCards = document.querySelectorAll('.card');
+            allCards.forEach(card => card.classList.add('flipped'));
+            
+            setTimeout(() => {
+                allCards.forEach(card => card.classList.remove('flipped'));
+                gameState.isPlaying = true;
+                startTimer();
+            }, 2000);
+        }
+
+        function createBoard() {
+            const board = document.getElementById('game-board');
+            board.innerHTML = '';
+            
+            const cards = [...EMOJIS, ...EMOJIS];
+            shuffleArray(cards);
+            
+            const skin = SKINS.find(s => s.id === gameState.selectedSkin);
+            
+            for (let i = 0; i < cards.length; i++) {
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.dataset.index = i;
+                card.dataset.emoji = cards[i];
+                card.innerHTML = `
+                    <div class="card-inner">
+                        <div class="card-face card-front">${cards[i]}</div>
+                        <div class="card-face card-back">${skin.emoji}</div>
+                    </div>
+                `;
+                card.addEventListener('click', () => handleCardClick(card));
+                board.appendChild(card);
+            }
+        }
+
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        function handleCardClick(card) {
+            if (gameState.isProcessing || card.classList.contains('flipped') || card.classList.contains('matched')) {
+                return;
+            }
+            
+            if (gameState.flippedCards.length >= 2) {
+                return;
+            }
+            
+            card.classList.add('flipped');
+            gameState.flippedCards.push(card);
+            
+            if (gameState.flippedCards.length === 2) {
+                gameState.moves++;
+                updateGameInfo();
+                checkMatch();
+            }
+        }
+
+        function checkMatch() {
+            gameState.isProcessing = true;
+            const [card1, card2] = gameState.flippedCards;
+            const match = card1.dataset.emoji === card2.dataset.emoji;
+            
+            if (match) {
+                setTimeout(() => {
+                    card1.classList.add('matched');
+                    card2.classList.add('matched');
+                    gameState.matchedPairs++;
+                    
+                    let points = Math.floor(Math.random() * 5) + 1;
+                    if (gameState.boughtSkills.includes('double')) {
+                        points *= 2;
+                    }
+                    
+                    if (gameState.mode === 'double') {
+                        gameState.players[gameState.currentPlayer - 1].score += points;
+                    } else {
+                        gameState.score += points;
+                        gameState.totalScore += points;
+                    }
+                    
+                    showNotification(`+${points} 分！`);
+                    updateGameInfo();
+                    gameState.flippedCards = [];
+                    gameState.isProcessing = false;
+                    saveGameState();
+                    
+                    if (gameState.matchedPairs === EMOJIS.length) {
+                        endGame();
+                    }
+                }, 500);
+            } else {
+                setTimeout(() => {
+                    card1.classList.remove('flipped');
+                    card2.classList.remove('flipped');
+                    gameState.flippedCards = [];
+                    gameState.isProcessing = false;
+                    
+                    if (gameState.mode === 'double') {
+                        gameState.currentPlayer = gameState.currentPlayer === 1 ? 2 : 1;
+                        updateTurnIndicator();
+                    }
+                }, 1000);
+            }
+        }
+
+        function endGame() {
+            gameState.isPlaying = false;
+            clearInterval(gameState.timerInterval);
+            
+            updateLeaderboard();
+            
+            let message = '';
+            if (gameState.mode === 'double') {
+                const p1 = gameState.players[0];
+                const p2 = gameState.players[1];
+                if (p1.score > p2.score) {
+                    message = `🎉 ${p1.name}获胜！\n得分: ${p1.score} - ${p2.score}`;
+                } else if (p2.score > p1.score) {
+                    message = `🎉 ${p2.name}获胜！\n得分: ${p2.score} - ${p1.score}`;
+                } else {
+                    message = `🤝 平局！\n得分: ${p1.score} - ${p2.score}`;
+                }
+            } else {
+                message = `🎉 恭喜完成！\n得分: ${gameState.score}\n步数: ${gameState.moves}\n时间: ${formatTime(gameState.time)}`;
+            }
+            
+            showNotification(message);
+            
+            setTimeout(() => {
+                backToStart();
+            }, 3000);
+        }
+
+        function updateLeaderboard() {
+            if (!gameState.playerId) return;
+            
+            const playerEntry = {
+                id: gameState.playerId,
+                name: gameState.playerId,
+                score: gameState.totalScore
+            };
+            
+            const existingIndex = gameState.leaderboard.findIndex(e => e.id === gameState.playerId);
+            if (existingIndex >= 0) {
+                gameState.leaderboard[existingIndex] = playerEntry;
+            } else {
+                gameState.leaderboard.push(playerEntry);
+            }
+            
+            gameState.leaderboard.sort((a, b) => b.score - a.score);
+            gameState.leaderboard = gameState.leaderboard.slice(0, 10);
+            saveLeaderboard();
+        }
+
+        function showLeaderboard() {
+            showPage('leaderboard-page');
+            const list = document.getElementById('leaderboard-list');
+            list.innerHTML = '';
+            
+            gameState.leaderboard.forEach((entry, index) => {
+                const isPlayer = entry.id === gameState.playerId;
+                const item = document.createElement('div');
+                item.style.display = 'flex';
+                item.style.justifyContent = 'space-between';
+                item.style.alignItems = 'center';
+                item.style.padding = '15px';
+                item.style.borderRadius = '10px';
+                item.style.background = isPlayer ? 'rgba(255, 217, 61, 0.3)' : 'rgba(255, 255, 255, 0.1)';
+                item.innerHTML = `
+                    <div style="display: flex; align-items: center; gap: 15px;">
+                        <span style="font-size: 20px; font-weight: bold; min-width: 30px;">${index + 1}</span>
+                        <span style="font-size: 16px;">${entry.name}</span>
+                    </div>
+                    <span style="font-size: 18px; font-weight: bold; color: #ffd93d;">${entry.score}</span>
+                `;
+                list.appendChild(item);
+            });
+        }
+
+        function startTimer() {
+            clearInterval(gameState.timerInterval);
+            gameState.timerInterval = setInterval(() => {
+                gameState.time++;
+                updateGameInfo();
+            }, 1000);
+        }
+
+        function updateGameInfo() {
+            document.getElementById('score').textContent = gameState.mode === 'double' 
+                ? `${gameState.players[0].score} - ${gameState.players[1].score}` 
+                : gameState.score;
+            document.getElementById('moves').textContent = gameState.moves;
+            document.getElementById('time').textContent = formatTime(gameState.time);
+            updateScoreDisplay();
+        }
+
+        function updateTurnIndicator() {
+            document.getElementById('turn-indicator').textContent = `当前回合: 玩家${gameState.currentPlayer}`;
+        }
+
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        function showSettings() {
+            showPage('settings-page');
+            document.getElementById('volume-slider').value = gameState.volume * 100;
+        }
+
+        function setDifficulty(difficulty) {
+            gameState.difficulty = difficulty;
+            document.querySelectorAll('.diff-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            saveGameState();
+        }
+
+        function setMode(mode) {
+            gameState.mode = mode;
+            document.querySelectorAll('.mode-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            saveGameState();
+        }
+
+        function showShop() {
+            showPage('shop-page');
+            showShopTab('skins');
+        }
+
+        function showShopTab(tab) {
+            document.querySelectorAll('.shop-tab').forEach(t => t.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            const content = document.getElementById('shop-content');
+            content.innerHTML = '';
+            
+            let items = [];
+            switch (tab) {
+                case 'skins':
+                    items = SKINS;
+                    break;
+                case 'skills':
+                    items = SKILLS;
+                    break;
+                case 'backgrounds':
+                    items = BACKGROUNDS;
+                    break;
+                case 'items':
+                    items = ITEMS;
+                    break;
+            }
+            
+            items.forEach(item => {
+                const isBought = tab === 'skins' ? gameState.boughtSkins.includes(item.id) :
+                               tab === 'skills' ? gameState.boughtSkills.includes(item.id) :
+                               tab === 'backgrounds' ? gameState.boughtBackgrounds.includes(item.id) : false;
+                
+                const isSelected = tab === 'skins' ? gameState.selectedSkin === item.id :
+                                  tab === 'backgrounds' ? gameState.selectedBackground === item.id : false;
+                
+                const itemEl = document.createElement('div');
+                itemEl.className = `shop-item ${isBought ? 'bought' : ''}`;
+                itemEl.innerHTML = `
+                    <div class="item-icon">${item.emoji || item.icon}</div>
+                    <div class="item-name">${item.name}</div>
+                    ${item.desc ? `<div style="font-size: 12px; opacity: 0.8;">${item.desc}</div>` : ''}
+                    <div class="item-price">💰 ${item.price}</div>
+                    ${isBought 
+                        ? (isSelected ? '<div style="color: #00d2d3;">✓ 使用中</div>' : `<button class="buy-btn" onclick="selectShopItem('${tab}', '${item.id}')">选择</button>`)
+                        : `<button class="buy-btn" ${gameState.totalScore < item.price ? 'disabled' : ''} 
+                             onclick="buyShopItem('${tab}', '${item.id}', ${item.price})">购买</button>`}
+                `;
+                content.appendChild(itemEl);
+            });
+        }
+
+        function buyShopItem(tab, id, price) {
+            if (gameState.totalScore < price) {
+                showNotification('积分不足！');
+                return;
+            }
+            
+            gameState.totalScore -= price;
+            
+            switch (tab) {
+                case 'skins':
+                    gameState.boughtSkins.push(id);
+                    gameState.selectedSkin = id;
+                    break;
+                case 'skills':
+                    gameState.boughtSkills.push(id);
+                    break;
+                case 'backgrounds':
+                    gameState.boughtBackgrounds.push(id);
+                    gameState.selectedBackground = id;
+                    break;
+                case 'items':
+                    if (id === 'extra_turn') {
+                        showNotification('获得额外回合机会！');
+                    } else if (id === 'score_boost') {
+                        gameState.totalScore += 50;
+                        showNotification('获得50积分！');
+                    }
+                    break;
+            }
+            
+            saveGameState();
+            showShopTab(tab);
+            updateWeather();
+        }
+
+        function selectShopItem(tab, id) {
+            switch (tab) {
+                case 'skins':
+                    gameState.selectedSkin = id;
+                    break;
+                case 'backgrounds':
+                    gameState.selectedBackground = id;
+                    break;
+            }
+            saveGameState();
+            showShopTab(tab);
+            updateWeather();
+        }
+
+        function updateWeather() {
+            const overlay = document.getElementById('weather-overlay');
+            const bg = BACKGROUNDS.find(b => b.id === gameState.selectedBackground);
+            
+            overlay.className = 'weather-overlay';
+            if (bg && bg.weather) {
+                overlay.classList.add(bg.weather, 'active');
+            }
+        }
+
+        function updateSkillsBar() {
+            const bar = document.getElementById('skills-bar');
+            const skills = [
+                gameState.boughtSkills.includes('hint'),
+                gameState.boughtSkills.includes('freeze'),
+                gameState.boughtSkills.includes('reveal'),
+                gameState.boughtSkills.includes('double')
+            ];
+            
+            const hasSkills = skills.some(s => s);
+            bar.style.display = hasSkills && gameState.isPlaying ? 'flex' : 'none';
+            
+            skills.forEach((hasSkill, index) => {
+                const btn = document.getElementById(`skill-${index + 1}`);
+                if (hasSkill) {
+                    btn.classList.add('available');
+                    btn.disabled = false;
+                } else {
+                    btn.classList.remove('available');
+                    btn.disabled = true;
+                }
+            });
+        }
+
+        function useSkill(index) {
+            const skillMap = ['hint', 'freeze', 'reveal', 'double'];
+            const skillId = skillMap[index];
+            
+            if (!gameState.boughtSkills.includes(skillId)) return;
+            
+            switch (skillId) {
+                case 'hint':
+                    const unmatchedCards = document.querySelectorAll('.card:not(.matched)');
+                    if (unmatchedCards.length >= 2) {
+                        const card1 = unmatchedCards[0];
+                        let card2 = null;
+                        for (let i = 1; i < unmatchedCards.length; i++) {
+                            if (unmatchedCards[i].dataset.emoji === card1.dataset.emoji) {
+                                card2 = unmatchedCards[i];
+                                break;
+                            }
+                        }
+                        if (card2) {
+                            card1.style.border = '3px solid #00d2d3';
+                            card2.style.border = '3px solid #00d2d3';
+                            setTimeout(() => {
+                                card1.style.border = '';
+                                card2.style.border = '';
+                            }, 2000);
+                        }
+                    }
+                    showNotification('💡 提示已使用！');
+                    break;
+                case 'reveal':
+                    const allCards = document.querySelectorAll('.card:not(.matched)');
+                    allCards.forEach(card => card.classList.add('flipped'));
+                    setTimeout(() => {
+                        allCards.forEach(card => {
+                            if (!card.classList.contains('matched')) {
+                                card.classList.remove('flipped');
+                            }
+                        });
+                    }, 2000);
+                    showNotification('👁️ 透视已使用！');
+                    break;
+                case 'freeze':
+                    showNotification('❄️ 冻结效果已激活！');
+                    break;
+                case 'double':
+                    showNotification('💎 双倍积分已激活！');
+                    break;
+            }
+        }
+
+        function showNotification(message) {
+            const notif = document.getElementById('notification');
+            notif.textContent = message;
+            notif.classList.add('show');
+            setTimeout(() => {
+                notif.classList.remove('show');
+            }, 2000);
+        }
+
+        function backToStart() {
+            gameState.isPlaying = false;
+            clearInterval(gameState.timerInterval);
+            document.getElementById('weather-overlay').className = 'weather-overlay';
+            
+            const placingDiv = document.querySelector('.placing-mode');
+            if (placingDiv) placingDiv.remove();
+            
+            showPage('start-page');
+        }
+
+        function exitGame() {
+            if (confirm('确定要退出游戏吗？')) {
+                window.close();
+            }
+        }
+
+        document.getElementById('volume-slider').addEventListener('input', (e) => {
+            gameState.volume = e.target.value / 100;
+            saveGameState();
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (!gameState.isPlaying) return;
+            
+            const keyMap = { '1': 0, '2': 1, '3': 2, '4': 3 };
+            if (keyMap[e.key] !== undefined) {
+                useSkill(keyMap[e.key]);
+            }
+        });
+
+        loadGameState();
+    </script>
+</body>
+</html>

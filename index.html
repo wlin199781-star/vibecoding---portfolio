@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vibe Coding · 作品集</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --bg-1: #0a0e1a;
+    --bg-2: #111827;
+    --accent: #6366f1;
+    --accent-2: #ec4899;
+    --text: #e5e7eb;
+    --text-dim: #9ca3af;
+    --card: #1f2937;
+    --border: rgba(255,255,255,0.08);
+  }
+  html, body { background: var(--bg-1); color: var(--text); font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif; line-height: 1.6; }
+  a { color: inherit; text-decoration: none; }
+  img { max-width: 100%; display: block; }
+
+  /* ===== Nav ===== */
+  .nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    backdrop-filter: blur(14px);
+    background: rgba(10, 14, 26, 0.7);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-inner {
+    max-width: 1200px; margin: 0 auto; padding: 14px 24px;
+    display: flex; align-items: center; gap: 24px;
+  }
+  .logo { font-weight: 700; font-size: 18px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .nav-links { display: flex; gap: 24px; margin-left: auto; }
+  .nav-links a { color: var(--text-dim); font-size: 14px; transition: color 0.2s; }
+  .nav-links a:hover { color: #fff; }
+
+  /* ===== Hero ===== */
+  .hero {
+    padding: 140px 24px 80px;
+    text-align: center;
+    background: radial-gradient(ellipse at top, rgba(99,102,241,0.18), transparent 60%),
+                radial-gradient(ellipse at bottom right, rgba(236,72,153,0.12), transparent 50%);
+  }
+  .hero h1 {
+    font-size: clamp(36px, 6vw, 64px);
+    font-weight: 800;
+    background: linear-gradient(90deg, #fff 0%, #c4b5fd 50%, #fbcfe8 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    margin-bottom: 16px;
+    letter-spacing: -1px;
+  }
+  .hero .tagline { font-size: 18px; color: var(--text-dim); max-width: 640px; margin: 0 auto 24px; }
+  .hero .badges { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .hero .badge {
+    background: rgba(99,102,241,0.12); border: 1px solid rgba(99,102,241,0.3);
+    color: #c7d2fe; padding: 6px 14px; border-radius: 999px; font-size: 13px;
+  }
+
+  /* ===== Sections ===== */
+  section { max-width: 1200px; margin: 0 auto; padding: 80px 24px; }
+  .section-title { font-size: 28px; font-weight: 700; margin-bottom: 8px; }
+  .section-sub { color: var(--text-dim); margin-bottom: 40px; }
+
+  /* ===== Projects grid ===== */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 24px;
+  }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 16px; overflow: hidden; cursor: pointer;
+    transition: transform 0.3s, box-shadow 0.3s, border-color 0.3s;
+  }
+  .card:hover { transform: translateY(-6px); box-shadow: 0 20px 50px rgba(99,102,241,0.18); border-color: rgba(99,102,241,0.4); }
+  .card .thumb {
+    aspect-ratio: 4/3; overflow: hidden; position: relative;
+    background: #0b0d18;
+  }
+  .card .thumb img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.4s; }
+  .card:hover .thumb img { transform: scale(1.06); }
+  .card .thumb::after {
+    content: "🔍 点击查看"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(10,14,26,0.55); color: #fff; font-size: 15px; font-weight: 500;
+    opacity: 0; transition: opacity 0.3s;
+  }
+  .card:hover .thumb::after { opacity: 1; }
+  .card .info { padding: 18px 20px 20px; }
+  .card .info h3 { font-size: 18px; margin-bottom: 6px; color: #fff; }
+  .card .info p { color: var(--text-dim); font-size: 14px; min-height: 42px; }
+  .card .info .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+  .card .info .tag {
+    background: rgba(99,102,241,0.1); color: #a5b4fc; padding: 3px 10px; border-radius: 999px; font-size: 11px;
+  }
+
+  /* ===== Modal ===== */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+    display: none; align-items: center; justify-content: center; z-index: 200;
+    padding: 20px; backdrop-filter: blur(6px);
+  }
+  .modal-backdrop.show { display: flex; animation: fadeIn 0.2s; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .modal {
+    background: linear-gradient(180deg, #1f2937, #111827);
+    border: 1px solid var(--border); border-radius: 18px; max-width: 720px; width: 100%;
+    overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,0.6);
+    animation: slideUp 0.25s;
+    max-height: 90vh; display: flex; flex-direction: column;
+  }
+  @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+  .modal .modal-image { aspect-ratio: 16/9; overflow: hidden; background: #0b0d18; }
+  .modal .modal-image img { width: 100%; height: 100%; object-fit: cover; }
+  .modal .modal-body { padding: 28px 30px 30px; overflow-y: auto; }
+  .modal h2 { font-size: 24px; margin-bottom: 4px; color: #fff; }
+  .modal .subtitle { color: var(--text-dim); font-size: 14px; margin-bottom: 18px; }
+  .modal .desc { color: var(--text); font-size: 15px; line-height: 1.7; margin-bottom: 18px; }
+  .modal .features { background: rgba(0,0,0,0.25); border-radius: 10px; padding: 14px 18px; margin-bottom: 20px; }
+  .modal .features h4 { font-size: 13px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; }
+  .modal .features ul { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; }
+  .modal .features li { font-size: 14px; color: var(--text); position: relative; padding-left: 18px; }
+  .modal .features li::before { content: "✓"; position: absolute; left: 0; color: #34d399; }
+  .modal .actions { display: flex; gap: 12px; }
+  .btn-primary, .btn-secondary {
+    flex: 1; padding: 12px 20px; border-radius: 10px; font-size: 15px; font-weight: 500;
+    cursor: pointer; border: 0; transition: all 0.2s; text-align: center;
+  }
+  .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(99,102,241,0.4); }
+  .btn-secondary { background: rgba(255,255,255,0.08); color: var(--text); }
+  .btn-secondary:hover { background: rgba(255,255,255,0.15); }
+  .modal-close {
+    position: absolute; top: 16px; right: 16px; width: 36px; height: 36px;
+    background: rgba(0,0,0,0.5); border: 0; color: #fff; border-radius: 50%;
+    font-size: 18px; cursor: pointer; z-index: 1;
+  }
+  .modal-close:hover { background: rgba(0,0,0,0.8); }
+  .modal-header { position: relative; }
+
+  /* ===== About ===== */
+  .about-content { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; }
+  .about-content p { color: var(--text-dim); margin-bottom: 14px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 20px; }
+  .stat { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; text-align: center; }
+  .stat .num { font-size: 28px; font-weight: 800; background: linear-gradient(135deg, var(--accent), var(--accent-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .stat .label { color: var(--text-dim); font-size: 13px; margin-top: 4px; }
+  .stack-list { display: flex; flex-wrap: wrap; gap: 8px; }
+  .stack-list .tag { background: var(--card); border: 1px solid var(--border); padding: 6px 12px; border-radius: 6px; font-size: 13px; }
+
+  /* ===== Footer ===== */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 40px 24px; text-align: center; color: var(--text-dim); font-size: 14px;
+    background: var(--bg-2);
+  }
+  footer a { color: #a5b4fc; }
+
+  /* ===== Responsive ===== */
+  @media (max-width: 720px) {
+    .about-content { grid-template-columns: 1fr; }
+    .modal .features ul { grid-template-columns: 1fr; }
+    .nav-links { display: none; }
+    .hero { padding: 120px 20px 60px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== Navigation ===== -->
+<nav class="nav">
+  <div class="nav-inner">
+    <div class="logo">⚡ Vibe Coding</div>
+    <div class="nav-links">
+      <a href="#projects">作品</a>
+      <a href="#about">关于</a>
+      <a href="#contact">联系</a>
+    </div>
+  </div>
+</nav>
+
+<!-- ===== Hero ===== -->
+<header class="hero">
+  <h1>用代码创造快乐</h1>
+  <p class="tagline">7 个小游戏 / AI 应用 · 涵盖 Python、HTML5、JavaScript 全栈实现 · 每一次创作,都是一次 vibe coding 的实验</p>
+  <div class="badges">
+    <span class="badge">🎮 7 个作品</span>
+    <span class="badge">🐍 Python</span>
+    <span class="badge">🌐 HTML5 Canvas</span>
+    <span class="badge">🤖 AI 集成</span>
+    <span class="badge">✨ 即开即玩</span>
+  </div>
+</header>
+
+<!-- ===== Projects ===== -->
+<section id="projects">
+  <h2 class="section-title">🛠 作品集</h2>
+  <p class="section-sub">点击任意作品卡片查看详细介绍和试玩入口</p>
+  <div class="grid" id="grid">
+    <!-- cards injected by JS -->
+  </div>
+</section>
+
+<!-- ===== About ===== -->
+<section id="about">
+  <h2 class="section-title">👋 关于这个作品集</h2>
+  <div class="about-content">
+    <div>
+      <p>这个作品集收录了我用 <strong>vibe coding</strong> 的方式打造的 7 个小游戏和 AI 应用 —— 从经典的打砖块、贪吃蛇,到接入大语言模型的 AI 聊天机器人。</p>
+      <p>所有作品都可以直接在线试玩。点击作品封面查看详情,再点击「立即试玩」进入游戏,任何时候都可以通过页面顶部的「返回主页」按钮随时离开。</p>
+      <p>打砖块原本是 Python + pygame 桌面游戏,这里我用 HTML5 Canvas 完整重写,把它带到了网页上。</p>
+      <div class="stats">
+        <div class="stat"><div class="num">7</div><div class="label">作品</div></div>
+        <div class="stat"><div class="num">3+</div><div class="label">技术栈</div></div>
+        <div class="stat"><div class="num">100%</div><div class="label">可试玩</div></div>
+      </div>
+    </div>
+    <div>
+      <h3 style="margin-bottom:14px;color:#fff;">技术栈</h3>
+      <div class="stack-list">
+        <span class="tag">Python 3</span>
+        <span class="tag">pygame</span>
+        <span class="tag">Flask</span>
+        <span class="tag">HTML5 Canvas</span>
+        <span class="tag">JavaScript ES6</span>
+        <span class="tag">CSS3 Animations</span>
+        <span class="tag">Web Audio API</span>
+        <span class="tag">localStorage</span>
+        <span class="tag">GLM-4</span>
+        <span class="tag">iframe 嵌入</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Contact / Footer ===== -->
+<footer id="contact">
+  <p>用 ❤️ 和 ☕ 制作 · 2026 · 享受 vibe coding 的每一刻</p>
+  <p style="margin-top:8px;">所有作品均为原创实现,源码及游戏数据存储于本地浏览器</p>
+</footer>
+
+<!-- ===== Modal ===== -->
+<div class="modal-backdrop" id="modal" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-image"><img id="m-img" src="" alt=""></div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <h2 id="m-title"></h2>
+      <p class="subtitle" id="m-subtitle"></p>
+      <p class="desc" id="m-desc"></p>
+      <div class="features">
+        <h4>亮点功能</h4>
+        <ul id="m-features"></ul>
+      </div>
+      <div class="actions">
+        <button class="btn-secondary" onclick="closeModal()">关闭</button>
+        <button class="btn-primary" id="m-play">🚀 立即试玩</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== Project data =====
+const IMG_API = 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image';
+
+const projects = [
+  {
+    id: 'breakout',
+    title: '打砖块',
+    subtitle: 'Breakout · 经典街机风格 · 由 Python 移植到网页',
+    desc: '完整的打砖块游戏体验。移动挡板反弹小球击碎砖块,后排砖块分数更高。支持三种难度、多款球与挡板皮肤、可叠加道具,带设置、商店、震动反馈和粒子破碎效果。',
+    features: ['三种难度(简单/中等/困难)', '5 款球皮肤 + 4 款挡板皮肤', '4 种道具:多命/宽挡/减速/多球', '粒子破碎 + 屏幕震动', '进度存档(localStorage)', '程序化音效(Web Audio)'],
+    image: 'previews/breakout.png',
+    playUrl: 'play_breakout.html',
+  },
+  {
+    id: 'whackamole',
+    title: '打地鼠',
+    subtitle: 'Whack-a-Mole · 经典反应力小游戏',
+    desc: '考验手眼协调的经典游戏。地鼠会随机从洞中探出,点击它们得分。简单的玩法但很上瘾,适合用来消磨几分钟时间。',
+    features: ['9 宫格地鼠洞', '随等级提升速度加快', '得分 + 连击统计', '可爱的视觉风格', '响应式设计', '完全离线运行'],
+    image: `${IMG_API}?prompt=${encodeURIComponent('Cute cartoon mole popping out of a wooden hole in green grass, wooden mallet hammer raised, vibrant cheerful game UI, kids game style, 3D rendered, bright colors, 4:3 aspect ratio, no text')}&image_size=landscape_4_3`,
+    playUrl: 'play_whackamole.html',
+  },
+  {
+    id: 'number',
+    title: '猜数字',
+    subtitle: 'Number Guessing · 1-100 数字推理游戏',
+    desc: '经典的猜数字游戏。系统随机生成 1-100 之间的数字,你需要在尽可能少的次数内猜中它,每猜一次都会获得大小提示。',
+    features: ['智能大小提示', '最少次数挑战', '历史猜测记录', '优雅的渐变界面', '游戏胜利/失败反馈', '轻量级单文件'],
+    image: `${IMG_API}?prompt=${encodeURIComponent('Glowing large question mark made of light, surrounded by floating numbers 1-100 in blue and purple, abstract digital game UI, dark blue gradient background, mysterious and fun atmosphere, 4:3 aspect ratio, no text')}&image_size=landscape_4_3`,
+    playUrl: 'play_number.html',
+  },
+  {
+    id: 'rps',
+    title: '石头剪刀布',
+    subtitle: 'Rock Paper Scissors · 人机对战',
+    desc: '经典博弈游戏的人机对战版。出拳对决 AI,看谁更能猜透对方。包含对战历史、得分统计、多种手势动画。',
+    features: ['流畅的手势动画', '智能出拳 vs 随机模式', '对战历史记录', '得分 + 胜率统计', '炫酷的揭晓动画', '键盘快捷键'],
+    image: `${IMG_API}?prompt=${encodeURIComponent('Three hand gestures: rock fist, paper flat hand, scissors two fingers, dynamic action pose with motion lines, warm orange red gradient background, competitive game show atmosphere, 3D cartoon style, 4:3 aspect ratio, no text')}&image_size=landscape_4_3`,
+    playUrl: 'play_rps.html',
+  },
+  {
+    id: 'chatbot',
+    title: 'AI 聊天机器人',
+    subtitle: 'Chatbot · Flask + GLM-4 大语言模型',
+    desc: '基于 Flask 后端 + 智谱 GLM-4 大语言模型构建的聊天助手。扮演「来自 2387 年的时之行者」角色,带高级设置、对话轮数限制、清空对话等功能。这里是离线 demo 模拟。',
+    features: ['Flask 后端 + Python', '智谱 GLM-4-flash 模型', '角色扮演:时之行者', '轮数计数 + 限制', '高级设置面板', '响应式 UI + 打字机效果'],
+    image: `${IMG_API}?prompt=${encodeURIComponent('Friendly humanoid AI robot with glowing blue eyes chatting through speech bubble, futuristic sci-fi aesthetic, purple and blue gradient, holographic interface elements around, 3D rendered, 4:3 aspect ratio, no text')}&image_size=landscape_4_3`,
+    playUrl: 'play_chatbot.html',
+  },
+  {
+    id: 'memory',
+    title: '记忆翻牌',
+    subtitle: 'Memory Cards · 考验记忆力的配对游戏',
+    desc: '翻开两张相同的牌就能消除,尽可能用最少的步数完成所有配对。考验你的瞬时记忆力,可调节难度(2x2 至 6x6)。',
+    features: ['4 种难度可调', '步数 + 计时统计', '流畅的翻牌动画', '精美的卡牌插图', '最佳成绩记录', '成就反馈'],
+    image: `${IMG_API}?prompt=${encodeURIComponent('Mystery playing cards face down in a grid pattern, glowing purple question marks, sparkles and magic effects around, dark purple pink gradient background, fantasy card game aesthetic, 3D rendered, 4:3 aspect ratio, no text')}&image_size=landscape_4_3`,
+    playUrl: 'play_memory.html',
+  },
+  {
+    id: 'snake',
+    title: '贪吃蛇',
+    subtitle: 'Snake · 永远的经典街机',
+    desc: '操控蛇不断吃苹果变长,撞墙或撞到自己就 game over。带历史最高分、加速模式、多种地图皮肤。',
+    features: ['键盘 / 触控双操作', '最高分记录(localStorage)', '多种地图皮肤', '加速 / 减速模式', '得分动画 + 特效', '暂停 / 继续 / 重玩'],
+    image: `${IMG_API}?prompt=${encodeURIComponent('Cartoon green snake on a dark checkered grid, red apple, classic retro arcade game aesthetic, neon glow effects, vibrant colors, 3D rendered, 4:3 aspect ratio, no text')}&image_size=landscape_4_3`,
+    playUrl: 'play_snake.html',
+  },
+];
+
+// ===== Render grid =====
+const grid = document.getElementById('grid');
+projects.forEach(p => {
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.onclick = () => openModal(p);
+  card.innerHTML = `
+    <div class="thumb"><img src="${p.image}" alt="${p.title}" loading="lazy"></div>
+    <div class="info">
+      <h3>${p.title}</h3>
+      <p>${p.subtitle}</p>
+      <div class="tags">
+        ${p.features.slice(0,3).map(f => `<span class="tag">${f}</span>`).join('')}
+      </div>
+    </div>
+  `;
+  grid.appendChild(card);
+});
+
+// ===== Modal =====
+const modal = document.getElementById('modal');
+const mImg = document.getElementById('m-img');
+const mTitle = document.getElementById('m-title');
+const mSubtitle = document.getElementById('m-subtitle');
+const mDesc = document.getElementById('m-desc');
+const mFeatures = document.getElementById('m-features');
+const mPlay = document.getElementById('m-play');
+let currentProject = null;
+
+function openModal(p) {
+  currentProject = p;
+  mImg.src = p.image;
+  mImg.alt = p.title;
+  mTitle.textContent = p.title;
+  mSubtitle.textContent = p.subtitle;
+  mDesc.textContent = p.desc;
+  mFeatures.innerHTML = p.features.map(f => `<li>${f}</li>`).join('');
+  mPlay.onclick = () => { window.location.href = p.playUrl; };
+  modal.classList.add('show');
+  document.body.style.overflow = 'hidden';
+}
+function closeModal() {
+  modal.classList.remove('show');
+  document.body.style.overflow = '';
+  currentProject = null;
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && modal.classList.contains('show')) closeModal();
+  if (e.key === 'Enter' && currentProject) window.location.href = currentProject.playUrl;
+});
+</script>
+</body>
+</html>

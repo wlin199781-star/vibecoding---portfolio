@@ -1,0 +1,2580 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>贪吃蛇大作战</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-0: #07080f;
+    --bg-1: #0d1020;
+    --bg-2: #141a30;
+    --panel: rgba(14, 18, 36, 0.85);
+    --panel-border: rgba(0, 240, 255, 0.25);
+    --neon-cyan: #00f0ff;
+    --neon-magenta: #ff2bd6;
+    --neon-yellow: #ffd166;
+    --neon-green: #5cff9b;
+    --neon-red: #ff5577;
+    --text-0: #e7ecff;
+    --text-1: #93a0c4;
+    --grid: rgba(0, 240, 255, 0.07);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { width:100%; height:100%; overflow:hidden; }
+  body {
+    font-family: 'Rajdhani', 'Microsoft YaHei', system-ui, sans-serif;
+    color: var(--text-0);
+    background:
+      radial-gradient(1200px 800px at 20% 10%, rgba(0,240,255,0.10), transparent 60%),
+      radial-gradient(900px 600px at 90% 90%, rgba(255,43,214,0.10), transparent 60%),
+      linear-gradient(135deg, var(--bg-0), var(--bg-1) 60%, var(--bg-2));
+    background-attachment: fixed;
+    user-select: none;
+  }
+  #app {
+    position: relative;
+    width: 100vw; height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+  }
+  /* Canvas */
+  #canvas {
+    background: #05060d;
+    border: 1px solid var(--panel-border);
+    border-radius: 6px;
+    box-shadow:
+      0 0 0 1px rgba(0,240,255,0.05),
+      0 0 30px rgba(0,240,255,0.15),
+      0 0 80px rgba(255,43,214,0.10) inset;
+    image-rendering: pixelated;
+  }
+  /* Mini map */
+  #minimap {
+    position: absolute;
+    top: 14px; right: 14px;
+    width: 150px; height: 110px;
+    border: 1px solid var(--panel-border);
+    border-radius: 6px;
+    background: rgba(0,0,0,0.65);
+    box-shadow: 0 0 12px rgba(0,240,255,0.15);
+  }
+  /* HUD */
+  #hud {
+    position: absolute; top: 14px; left: 14px;
+    display: flex; flex-direction: column; gap: 8px;
+    pointer-events: none;
+  }
+  .hud-card {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-family: 'Orbitron', 'Rajdhani', sans-serif;
+    font-size: 14px; letter-spacing: 1px;
+    color: var(--text-0);
+    backdrop-filter: blur(6px);
+  }
+  .hud-card .label { color: var(--text-1); margin-right: 8px; }
+  .hud-card .v { color: var(--neon-yellow); font-weight: 700; }
+
+  #center-banner {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    pointer-events: none;
+  }
+  #center-banner .title {
+    font-family: 'Orbitron', sans-serif;
+    font-weight: 900;
+    font-size: 56px;
+    letter-spacing: 4px;
+    background: linear-gradient(90deg, var(--neon-cyan), var(--neon-magenta));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: 0 0 30px rgba(0,240,255,0.4);
+  }
+  #center-banner .sub {
+    font-size: 18px;
+    color: var(--text-1);
+    letter-spacing: 2px;
+    margin-top: 8px;
+  }
+
+  /* Panels (start, settings, shop, gameover) */
+  .panel {
+    position: absolute;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 14px;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5), 0 0 30px rgba(0,240,255,0.10);
+    padding: 28px 32px;
+  }
+  #start-panel {
+    width: 760px;
+    display: flex; flex-direction: column; align-items: center;
+    gap: 22px;
+  }
+  #start-panel h1 {
+    font-family: 'Orbitron', sans-serif;
+    font-weight: 900;
+    font-size: 44px;
+    letter-spacing: 6px;
+    background: linear-gradient(90deg, var(--neon-cyan), var(--neon-magenta));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  #start-panel .credit {
+    color: var(--text-1); font-size: 14px; letter-spacing: 2px;
+  }
+  .mode-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    width: 100%;
+  }
+  .mode-btn {
+    position: relative;
+    background: linear-gradient(160deg, rgba(0,240,255,0.08), rgba(255,43,214,0.06));
+    border: 1px solid var(--panel-border);
+    color: var(--text-0);
+    font-family: 'Orbitron', 'Rajdhani', sans-serif;
+    font-weight: 700; font-size: 18px; letter-spacing: 2px;
+    padding: 18px 14px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    overflow: hidden;
+  }
+  .mode-btn:hover {
+    transform: translateY(-2px);
+    border-color: var(--neon-cyan);
+    box-shadow: 0 8px 20px rgba(0,240,255,0.25);
+    color: var(--neon-cyan);
+  }
+  .mode-btn .ico { font-size: 22px; display:block; margin-bottom:6px; }
+  .mode-btn .sub { display:block; font-size: 11px; font-weight: 400; color: var(--text-1); letter-spacing: 1px; margin-top: 4px; }
+  .util-row {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; width: 100%;
+  }
+  .util-btn {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.12);
+    color: var(--text-0);
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 700; font-size: 16px; letter-spacing: 1px;
+    padding: 12px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .util-btn:hover { border-color: var(--neon-magenta); color: var(--neon-magenta); transform: translateY(-1px); }
+  .util-btn.danger:hover { color: var(--neon-red); border-color: var(--neon-red); }
+
+  .score-line {
+    display: flex; align-items: center; gap: 8px;
+    font-family: 'Orbitron', sans-serif;
+    color: var(--neon-yellow);
+    font-size: 18px;
+    letter-spacing: 2px;
+  }
+  .score-line .label { color: var(--text-1); }
+
+  /* Settings/Shop panel */
+  .side-panel {
+    width: 720px;
+    max-height: 88vh; overflow-y: auto;
+  }
+  .side-panel h2 {
+    font-family: 'Orbitron', sans-serif;
+    font-weight: 900; letter-spacing: 4px;
+    font-size: 28px; text-align: center;
+    background: linear-gradient(90deg, var(--neon-cyan), var(--neon-magenta));
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+    margin-bottom: 18px;
+  }
+  .row { display: flex; align-items: center; justify-content: space-between; margin: 14px 0; }
+  .row label { color: var(--text-1); font-size: 16px; letter-spacing: 1px; }
+  .row .v { color: var(--neon-yellow); font-weight: 700; font-family: 'Orbitron', sans-serif; }
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none;
+    width: 220px; height: 4px;
+    background: linear-gradient(90deg, var(--neon-cyan), var(--neon-magenta));
+    border-radius: 4px; outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 16px; height: 16px; border-radius: 50%;
+    background: var(--neon-yellow);
+    box-shadow: 0 0 10px var(--neon-yellow);
+    cursor: pointer;
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 16px; height: 16px; border-radius: 50%;
+    background: var(--neon-yellow);
+    box-shadow: 0 0 10px var(--neon-yellow);
+    cursor: pointer; border: none;
+  }
+  .diff-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .diff-btn {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.12);
+    color: var(--text-0);
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 700; font-size: 14px; letter-spacing: 1px;
+    padding: 8px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .diff-btn:hover { border-color: var(--neon-cyan); color: var(--neon-cyan); }
+  .diff-btn.active { background: linear-gradient(90deg, rgba(0,240,255,0.2), rgba(255,43,214,0.2)); border-color: var(--neon-cyan); color: var(--neon-cyan); }
+  .shop-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 6px; }
+  .shop-item {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.10);
+    border-radius: 10px; padding: 12px;
+    text-align: center;
+    transition: all 0.2s;
+  }
+  .shop-item:hover { border-color: var(--neon-cyan); }
+  .shop-item .ico { font-size: 30px; }
+  .shop-item .nm { font-weight: 700; letter-spacing: 1px; margin-top: 4px; }
+  .shop-item .desc { font-size: 11px; color: var(--text-1); margin-top: 4px; min-height: 28px; }
+  .shop-item .pr { color: var(--neon-yellow); margin-top: 6px; font-family: 'Orbitron', sans-serif; font-size: 14px; }
+  .shop-item button {
+    margin-top: 8px;
+    background: linear-gradient(90deg, var(--neon-cyan), var(--neon-magenta));
+    color: #001018; font-weight: 800; letter-spacing: 1px;
+    border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer;
+    transition: all 0.2s;
+  }
+  .shop-item button:disabled { background: #444a66; color: #888; cursor: not-allowed; }
+  .shop-item button:hover:not(:disabled) { transform: scale(1.05); box-shadow: 0 0 12px var(--neon-cyan); }
+  .color-row { display:flex; flex-wrap:wrap; gap:8px; }
+  .color-swatch {
+    width: 36px; height: 36px; border-radius: 50%;
+    border: 2px solid transparent; cursor: pointer;
+    transition: all 0.2s;
+  }
+  .color-swatch:hover { transform: scale(1.15); }
+  .color-swatch.selected { border-color: #fff; box-shadow: 0 0 10px var(--neon-yellow); }
+  .back-btn {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.15);
+    color: var(--text-0);
+    font-family: 'Rajdhani', sans-serif; font-weight: 700;
+    padding: 8px 18px; border-radius: 8px; cursor: pointer;
+  }
+  .back-btn:hover { border-color: var(--neon-cyan); color: var(--neon-cyan); }
+  .panel-header { display:flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+
+  .hidden { display: none !important; }
+  .invisible { opacity: 0; pointer-events: none; }
+
+  /* Side bars for paint/health */
+  .vbar {
+    position: absolute; bottom: 14px;
+    display: flex; flex-direction: column; gap: 4px;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    backdrop-filter: blur(6px);
+    font-family: 'Orbitron', sans-serif;
+    font-size: 12px; letter-spacing: 1px;
+  }
+  #player-stats { left: 14px; }
+  #enemy-stats { right: 14px; text-align: right; }
+  .bar { width: 180px; height: 10px; background: rgba(255,255,255,0.08); border-radius: 6px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; transition: width 0.2s; }
+  .bar.paint > i { background: linear-gradient(90deg, var(--neon-cyan), var(--neon-magenta)); }
+  .bar.hp > i { background: linear-gradient(90deg, var(--neon-red), var(--neon-yellow)); }
+  .bar.enemy-paint > i { background: linear-gradient(90deg, #ff77ff, #00ccff); }
+  .bar.enemy-hp > i { background: linear-gradient(90deg, #ffaaaa, #ffdd66); }
+
+  /* Modal */
+  #modal {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(0,0,0,0.5);
+    z-index: 100;
+  }
+  .modal-box {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 14px;
+    padding: 28px 36px;
+    text-align: center;
+    min-width: 360px;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+  }
+  .modal-box h3 {
+    font-family: 'Orbitron', sans-serif; font-weight: 900;
+    font-size: 24px; letter-spacing: 3px; margin-bottom: 10px;
+  }
+  .modal-box h3.win { color: var(--neon-green); }
+  .modal-box h3.lose { color: var(--neon-red); }
+  .modal-box h3.draw { color: var(--neon-yellow); }
+  .modal-box p { color: var(--text-1); margin: 6px 0; font-size: 15px; }
+  .modal-box .reward { color: var(--neon-yellow); font-size: 20px; font-family: 'Orbitron', sans-serif; margin: 12px 0; }
+  .modal-box button {
+    margin-top: 14px;
+    background: linear-gradient(90deg, var(--neon-cyan), var(--neon-magenta));
+    color: #001018; font-weight: 800; letter-spacing: 1px;
+    border: none; padding: 8px 24px; border-radius: 8px; cursor: pointer;
+    font-size: 15px;
+  }
+  .modal-box button:hover { box-shadow: 0 0 14px var(--neon-cyan); }
+
+  /* Toast */
+  #toast {
+    position: absolute; top: 80px; left: 50%;
+    transform: translateX(-50%);
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    color: var(--text-0);
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 14px; letter-spacing: 1px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s;
+    z-index: 50;
+  }
+  #toast.show { opacity: 1; }
+
+  /* In-game exit button */
+  .game-exit-btn {
+    position: absolute;
+    top: 132px;
+    right: 14px;
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(14, 18, 36, 0.85);
+    border: 1px solid rgba(255, 85, 119, 0.4);
+    color: var(--text-0);
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 700; font-size: 13px; letter-spacing: 1px;
+    padding: 8px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+    transition: all 0.2s;
+    z-index: 40;
+  }
+  .game-exit-btn:hover {
+    background: rgba(255, 85, 119, 0.2);
+    border-color: var(--neon-red);
+    color: var(--neon-red);
+    transform: translateX(-2px);
+    box-shadow: 0 0 14px rgba(255,85,119,0.4);
+  }
+  .game-exit-btn .ex-icon {
+    display: inline-block;
+    width: 16px; height: 16px;
+    line-height: 16px;
+    text-align: center;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    font-size: 10px;
+  }
+
+  /* Help text */
+  .help-line {
+    color: var(--text-1); font-size: 12px; letter-spacing: 1px;
+    text-align: center; margin-top: 6px;
+  }
+  kbd {
+    display: inline-block;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 11px;
+    color: var(--neon-cyan);
+    margin: 0 2px;
+  }
+
+  /* Damage flash */
+  #flash {
+    position: absolute; inset: 0; pointer-events: none;
+    background: rgba(255,40,80,0); transition: background 0.1s;
+  }
+  #flash.show { background: rgba(255,40,80,0.4); }
+
+  /* Settings diff icons */
+  .diff-btn .emo { display:block; font-size: 16px; margin-bottom: 2px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="canvas" width="900" height="650"></canvas>
+  <canvas id="minimap" width="150" height="110"></canvas>
+  <div id="flash"></div>
+
+  <div id="hud" class="invisible">
+    <div class="hud-card"><span class="label">SCORE</span><span class="v" id="hud-score">0</span></div>
+    <div class="hud-card"><span class="label">LEN</span><span class="v" id="hud-len">3</span></div>
+    <div class="hud-card"><span class="label">TIME</span><span class="v" id="hud-time">--</span></div>
+  </div>
+
+  <div id="player-stats" class="vbar invisible">
+    <div>玩家 颜料</div>
+    <div class="bar paint"><i id="player-paint" style="width:100%"></i></div>
+    <div>玩家 血量</div>
+    <div class="bar hp"><i id="player-hp" style="width:100%"></i></div>
+  </div>
+  <div id="enemy-stats" class="vbar invisible">
+    <div>对手 颜料</div>
+    <div class="bar enemy-paint"><i id="enemy-paint" style="width:100%"></i></div>
+    <div>对手 血量</div>
+    <div class="bar enemy-hp"><i id="enemy-hp" style="width:100%"></i></div>
+  </div>
+
+  <!-- In-game exit button -->
+  <button id="exit-btn" class="game-exit-btn invisible" title="返回主菜单 (ESC)">
+    <span class="ex-icon">✕</span>
+    <span class="ex-text">退出</span>
+  </button>
+
+  <div id="toast"></div>
+
+  <!-- Start Panel -->
+  <div id="start-panel" class="panel">
+    <h1>贪吃蛇大作战</h1>
+    <div class="credit">SNAKE · MULTIVERSE</div>
+    <div class="score-line">
+      <span class="label">TOTAL SCORE</span>
+      <span id="total-score">0</span>
+    </div>
+    <div class="mode-grid">
+      <button class="mode-btn" data-mode="classic">
+        <span class="ico">●</span>经典模式
+        <span class="sub">无尽世界 · 挑战极限</span>
+      </button>
+      <button class="mode-btn" data-mode="battle">
+        <span class="ico">◆</span>匹配对战
+        <span class="sub">30秒 · vs AI</span>
+      </button>
+      <button class="mode-btn" data-mode="paint">
+        <span class="ico">■</span>涂色对战
+        <span class="sub">圈地为王</span>
+      </button>
+      <button class="mode-btn" data-mode="maze">
+        <span class="ico">▲</span>迷宫模式
+        <span class="sub">寻找出口</span>
+      </button>
+      <button class="mode-btn" data-mode="puzzle">
+        <span class="ico">✦</span>解密模式
+        <span class="sub">机关 · 钥匙 · 陷阱</span>
+      </button>
+      <button class="mode-btn" data-mode="survival">
+        <span class="ico">✸</span>生存模式
+        <span class="sub">无尽 AI 浪潮</span>
+      </button>
+    </div>
+    <div class="util-row">
+      <button class="util-btn" id="btn-settings">设置 SETTINGS</button>
+      <button class="util-btn" id="btn-shop">商店 SHOP</button>
+      <button class="util-btn danger" id="btn-exit">退出 EXIT</button>
+    </div>
+    <div class="help-line">
+      <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> 转向 · 迷宫/解密模式按一下走一格 · <kbd>Space</kbd> 重开 · <kbd>ESC</kbd> 退至主菜单
+    </div>
+  </div>
+
+  <!-- Settings Panel -->
+  <div id="settings-panel" class="panel side-panel hidden">
+    <div class="panel-header">
+      <span></span>
+      <h2 style="margin:0">设置</h2>
+      <button class="back-btn" id="btn-settings-back">返回</button>
+    </div>
+    <div class="row">
+      <label>音量 VOLUME</label>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <input type="range" id="volume-slider" min="0" max="100" value="50">
+        <span class="v" id="volume-value">50%</span>
+      </div>
+    </div>
+    <div class="row">
+      <label>难度 DIFFICULTY</label>
+      <div class="diff-row" id="diff-row">
+        <button class="diff-btn" data-diff="easy"><span class="emo">😊</span>简单</button>
+        <button class="diff-btn" data-diff="medium"><span class="emo">😐</span>中等</button>
+        <button class="diff-btn" data-diff="hard"><span class="emo">😠</span>困难</button>
+        <button class="diff-btn" data-diff="nightmare"><span class="emo">💀</span>噩梦</button>
+      </div>
+    </div>
+    <div class="row" style="flex-direction: column; align-items: stretch; gap: 8px;">
+      <label>游戏速度 SPEED (ms/格)</label>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <input type="range" id="speed-slider" min="40" max="200" value="150">
+        <span class="v" id="speed-value">150</span>
+      </div>
+    </div>
+    <div class="row">
+      <label>画面震动 SCREEN SHAKE</label>
+      <div class="diff-row">
+        <button class="diff-btn" data-shake="off">关</button>
+        <button class="diff-btn" data-shake="on">开</button>
+      </div>
+    </div>
+    <div class="row">
+      <label>AI 敌人刷新 AI SPAWN</label>
+      <div class="diff-row">
+        <button class="diff-btn" data-aispawn="off">关</button>
+        <button class="diff-btn" data-aispawn="on">开</button>
+      </div>
+    </div>
+    <p class="help-line">设置会在下一局生效 · AI 刷新开启后，经典/生存模式每 12 秒生成 1 条 AI（最多 5 条）</p>
+  </div>
+
+  <!-- Shop Panel -->
+  <div id="shop-panel" class="panel side-panel hidden">
+    <div class="panel-header">
+      <span></span>
+      <h2 style="margin:0">商店</h2>
+      <button class="back-btn" id="btn-shop-back">返回</button>
+    </div>
+    <div class="row">
+      <label>可用积分</label>
+      <div class="score-line"><span id="shop-score">0</span></div>
+    </div>
+    <div class="help-line">购买的道具下一局生效 · 皮肤和颜色立即生效</div>
+
+    <h3 style="margin-top:18px; color: var(--neon-cyan); letter-spacing:2px; font-family:'Orbitron',sans-serif;">道具 ITEMS</h3>
+    <div class="shop-grid" id="item-grid"></div>
+
+    <h3 style="margin-top:18px; color: var(--neon-magenta); letter-spacing:2px; font-family:'Orbitron',sans-serif;">外观 SKINS</h3>
+    <div class="shop-grid" id="skin-grid"></div>
+
+    <h3 style="margin-top:18px; color: var(--neon-yellow); letter-spacing:2px; font-family:'Orbitron',sans-serif;">免费换色 FREE COLOR</h3>
+    <div class="color-row" id="color-row"></div>
+
+    <h3 style="margin-top:18px; color: var(--neon-green); letter-spacing:2px; font-family:'Orbitron',sans-serif;">当前装备 ACTIVE</h3>
+    <p class="help-line" id="active-items">无</p>
+  </div>
+
+  <!-- Modal -->
+  <div id="modal" class="hidden">
+    <div class="modal-box">
+      <h3 id="modal-title">游戏结束</h3>
+      <p id="modal-text"></p>
+      <div class="reward" id="modal-reward"></div>
+      <button id="modal-btn">再来一局 (Space)</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+/* ============================================================
+ * CONSTANTS
+ * ============================================================ */
+const CANVAS_W = 900, CANVAS_H = 650;
+const MAP_SIZE = 600;              // grid world size (600x600 = 360K cells)
+const GRID = 20;                   // pixel size per cell
+const MAZE_W = 41, MAZE_H = 31;    // maze dims (odd for proper walls)
+const PUZZLE_W = 32, PUZZLE_H = 22;
+const DIR = {
+  UP:    {x:0, y:-1},
+  DOWN:  {x:0, y:1},
+  LEFT:  {x:-1, y:0},
+  RIGHT: {x:1, y:0},
+};
+const COLORS = {
+  red:    '#ff5577',
+  blue:   '#4aa3ff',
+  green:  '#5cff9b',
+  yellow: '#ffd166',
+  purple: '#b18bff',
+  orange: '#ff944d',
+  cyan:   '#00f0ff',
+  pink:   '#ff7bd1',
+  white:  '#f4f7ff',
+};
+const SKIN_DEFS = {
+  fire:   { name: '火焰', cost: 300, color: '#ff6a3d', glow: '#ffaa00' },
+  ice:    { name: '冰霜', cost: 300, color: '#7be3ff', glow: '#3da8ff' },
+  rainbow:{ name: '彩虹', cost: 800, color: 'rainbow', glow: '#ffffff' },
+};
+const ITEM_DEFS = {
+  speed:  { name: '加速', icon: '⚡', cost: 150, desc: '本局移动速度+30%' },
+  slow:   { name: '减速', icon: '🐢', cost: 120, desc: '本局移动速度-25%' },
+  shield: { name: '护盾', icon: '🛡', cost: 200, desc: '抵消一次致命碰撞' },
+  double: { name: '双倍积分', icon: '×2', cost: 250, desc: '本局获得积分翻倍' },
+  magnet: { name: '磁铁', icon: '🧲', cost: 220, desc: '吸引附近食物' },
+};
+const DIFFICULTY = {
+  easy:      { moveMs: 160, aiSmarts: 0.3, foodRate: 1.0, label: '简单' },
+  medium:    { moveMs: 120, aiSmarts: 0.55, foodRate: 0.85, label: '中等' },
+  hard:      { moveMs: 90,  aiSmarts: 0.8,  foodRate: 0.7,  label: '困难' },
+  nightmare: { moveMs: 65,  aiSmarts: 0.95, foodRate: 0.5,  label: '噩梦' },
+};
+
+/* ============================================================
+ * STATE
+ * ============================================================ */
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const minimap = document.getElementById('minimap');
+const mctx = minimap.getContext('2d');
+
+let totalScore = parseInt(localStorage.getItem('snake_total_score') || '0', 10);
+let volume = parseInt(localStorage.getItem('snake_volume') || '50', 10);
+let difficulty = localStorage.getItem('snake_difficulty') || 'medium';
+let customSpeed = parseInt(localStorage.getItem('snake_speed') || '120', 10);
+let shakeEnabled = localStorage.getItem('snake_shake') !== 'off';
+let aiSpawnEnabled = localStorage.getItem('snake_aispawn') === 'on';
+let unlockedSkins = JSON.parse(localStorage.getItem('snake_skins') || '[]'); // purchased skin IDs
+let ownedItems = JSON.parse(localStorage.getItem('snake_items') || '{"speed":0,"slow":0,"shield":0,"double":0,"magnet":0}');
+let activeItems = { speed:0, slow:0, shield:0, double:0, magnet:0 };
+let playerColor = localStorage.getItem('snake_color') || COLORS.red;
+let playerSkin = localStorage.getItem('snake_skin') || null; // null or 'fire'/'ice'/'rainbow'
+
+const state = {
+  scene: 'menu', // menu | playing | over | paused
+  mode: null,
+  running: false,
+  paused: false,
+  score: 0,
+  matchTime: 0,        // for battle mode
+  showTraps: false,    // puzzle mode
+  hasKey: false,
+  player: null,        // { snake, dir, nextDirs[], alive, paint, hp, shield, etc. }
+  enemies: [],
+  foods: [],           // { x, y, type:'red'|'gold' }
+  goldFoodTimer: 0,
+  paintBoxes: [],
+  territory: new Set(),
+  enemyTerritory: new Set(),
+  maze: null,
+  mazeExit: null,
+  puzzle: null,        // { walls, traps, switches, keys, doors, exit, hasKey, showTraps }
+  camera: { x: 0, y: 0, tx: 0, ty: 0 },
+  // for tracking per-mode state
+  spawnRate: 0,
+  enemySpawnTimer: 0,
+  frame: 0,
+};
+
+/* ============================================================
+ * UTILITIES
+ * ============================================================ */
+const $ = (id) => document.getElementById(id);
+function showToast(msg, ms=1600){
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(()=> t.classList.remove('show'), ms);
+}
+function savePersistent(){
+  localStorage.setItem('snake_total_score', totalScore);
+  localStorage.setItem('snake_volume', volume);
+  localStorage.setItem('snake_difficulty', difficulty);
+  localStorage.setItem('snake_speed', customSpeed);
+  localStorage.setItem('snake_shake', shakeEnabled ? 'on' : 'off');
+  localStorage.setItem('snake_aispawn', aiSpawnEnabled ? 'on' : 'off');
+  localStorage.setItem('snake_skins', JSON.stringify(unlockedSkins));
+  localStorage.setItem('snake_items', JSON.stringify(ownedItems));
+  localStorage.setItem('snake_color', playerColor);
+  localStorage.setItem('snake_skin', playerSkin || '');
+}
+function updateTotalScoreUI(){
+  $('total-score').textContent = totalScore;
+  $('shop-score').textContent = totalScore;
+}
+function randInt(n){ return Math.floor(Math.random()*n); }
+function choice(arr){ return arr[randInt(arr.length)]; }
+function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+function distManhattan(a,b){ return Math.abs(a.x-b.x) + Math.abs(a.y-b.y); }
+function isOutOfMap(x,y){ return x<0 || x>=MAP_SIZE || y<0 || y>=MAP_SIZE; }
+function cellsEqual(a,b){ return a.x===b.x && a.y===b.y; }
+
+/* ============================================================
+ * START/INIT
+ * ============================================================ */
+function init(){
+  // Start panel
+  $('btn-settings').onclick = () => switchScene('settings');
+  $('btn-shop').onclick = () => switchScene('shop');
+  $('btn-exit').onclick = exitGame;
+  $('btn-settings-back').onclick = () => switchScene('menu');
+  $('btn-shop-back').onclick = () => switchScene('menu');
+
+  // In-game exit button
+  $('exit-btn').onclick = () => {
+    if (confirm('返回主菜单？本局进度将丢失。')) {
+      backToMenu();
+    }
+  };
+
+  // Mode buttons
+  document.querySelectorAll('.mode-btn').forEach(btn => {
+    btn.onclick = () => startMode(btn.dataset.mode);
+  });
+
+  // Settings
+  $('volume-slider').value = volume;
+  $('volume-value').textContent = volume + '%';
+  $('volume-slider').oninput = (e)=>{
+    volume = parseInt(e.target.value, 10);
+    $('volume-value').textContent = volume + '%';
+    savePersistent();
+  };
+  $('speed-slider').value = customSpeed;
+  $('speed-value').textContent = customSpeed;
+  $('speed-slider').oninput = (e)=>{
+    customSpeed = parseInt(e.target.value, 10);
+    $('speed-value').textContent = customSpeed;
+    savePersistent();
+  };
+  document.querySelectorAll('#diff-row .diff-btn').forEach(btn=>{
+    btn.onclick = ()=>{
+      difficulty = btn.dataset.diff;
+      document.querySelectorAll('#diff-row .diff-btn').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      savePersistent();
+    };
+    if (btn.dataset.diff === difficulty) btn.classList.add('active');
+  });
+  document.querySelectorAll('[data-shake]').forEach(btn=>{
+    btn.onclick = ()=>{
+      shakeEnabled = btn.dataset.shake === 'on';
+      document.querySelectorAll('[data-shake]').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      savePersistent();
+    };
+    if ((btn.dataset.shake==='on') === shakeEnabled) btn.classList.add('active');
+  });
+  document.querySelectorAll('[data-aispawn]').forEach(btn=>{
+    btn.onclick = ()=>{
+      aiSpawnEnabled = btn.dataset.aispawn === 'on';
+      document.querySelectorAll('[data-aispawn]').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      savePersistent();
+    };
+    if ((btn.dataset.aispawn==='on') === aiSpawnEnabled) btn.classList.add('active');
+  });
+
+  // Modal
+  $('modal-btn').onclick = ()=>{
+    if (state._modalBtnBusy) return;
+    state._modalBtnBusy = true;
+    setTimeout(()=>{ state._modalBtnBusy = false; }, 300);
+    hideModal();
+  };
+
+  // Build shop
+  buildShop();
+
+  // Keyboard
+  window.addEventListener('keydown', onKeyDown, { passive: false });
+
+  updateTotalScoreUI();
+
+  // First-frame render
+  requestAnimationFrame(loop);
+}
+function switchScene(scene){
+  state.scene = scene;
+  $('start-panel').classList.toggle('hidden', scene !== 'menu');
+  $('settings-panel').classList.toggle('hidden', scene !== 'settings');
+  $('shop-panel').classList.toggle('hidden', scene !== 'shop');
+  $('hud').classList.toggle('invisible', scene === 'menu' || scene === 'settings' || scene === 'shop');
+  $('player-stats').classList.toggle('invisible', !(state.mode==='paint' && scene==='playing'));
+  $('enemy-stats').classList.toggle('invisible', !(state.mode==='paint' && scene==='playing'));
+  $('exit-btn').classList.toggle('invisible', scene !== 'playing' && scene !== 'over');
+}
+
+/* ============================================================
+ * SHOP
+ * ============================================================ */
+function buildShop(){
+  // Items
+  const ig = $('item-grid');
+  ig.innerHTML = '';
+  Object.keys(ITEM_DEFS).forEach(k=>{
+    const it = ITEM_DEFS[k];
+    const owned = ownedItems[k] || 0;
+    const div = document.createElement('div');
+    div.className = 'shop-item';
+    div.innerHTML = `
+      <div class="ico">${it.icon}</div>
+      <div class="nm">${it.name}</div>
+      <div class="desc">${it.desc}</div>
+      <div class="pr">${it.cost} 积分</div>
+      <div class="desc">已拥有: <span id="own-${k}">${owned}</span></div>
+      <button data-item="${k}">购买</button>
+    `;
+    div.querySelector('button').onclick = ()=> buyItem(k);
+    ig.appendChild(div);
+  });
+  // Skins
+  const sg = $('skin-grid');
+  sg.innerHTML = '';
+  // Default skin
+  sg.appendChild(makeSkinItem({id:null, name:'默认', color: playerColor, cost:0, glow:'#888'}, '默认皮肤'));
+  Object.keys(SKIN_DEFS).forEach(k=>{
+    const s = SKIN_DEFS[k];
+    const owned = unlockedSkins.includes(k);
+    sg.appendChild(makeSkinItem({id:k, name:s.name, color:s.color, cost:s.cost, glow:s.glow}, owned ? '已拥有' : `${s.cost} 积分`, owned));
+  });
+  // Color row
+  const cr = $('color-row');
+  cr.innerHTML = '';
+  Object.keys(COLORS).forEach(k=>{
+    const sw = document.createElement('div');
+    sw.className = 'color-swatch';
+    sw.style.background = COLORS[k];
+    if (playerColor === COLORS[k] && !playerSkin) sw.classList.add('selected');
+    sw.onclick = ()=>{
+      playerColor = COLORS[k];
+      playerSkin = null;
+      savePersistent();
+      // refresh selection
+      document.querySelectorAll('.color-swatch').forEach(x=>x.classList.remove('selected'));
+      sw.classList.add('selected');
+      // refresh skin item states
+      [...sg.children].forEach(c=>c.classList.remove('selected'));
+      sg.firstChild.classList.add('selected');
+      updateActiveItemsText();
+    };
+    cr.appendChild(sw);
+  });
+  updateActiveItemsText();
+}
+function makeSkinItem(skin, btnLabel, owned=false){
+  const div = document.createElement('div');
+  div.className = 'shop-item';
+  const color = skin.color === 'rainbow'
+    ? 'linear-gradient(90deg, #ff5577, #ffd166, #5cff9b, #4aa3ff, #b18bff)'
+    : skin.color;
+  div.innerHTML = `
+    <div class="ico" style="background:${color}; width:36px; height:36px; border-radius:50%; margin:0 auto; box-shadow:0 0 12px ${skin.glow};"></div>
+    <div class="nm">${skin.name}</div>
+    <div class="pr">${skin.cost===0?'免费':skin.cost+' 积分'}</div>
+    <button>${owned ? '使用' : (skin.cost===0?'使用':'购买')}</button>
+  `;
+  div.querySelector('button').onclick = ()=>{
+    if (skin.id === null){
+      playerSkin = null;
+      savePersistent();
+      [...div.parentElement.children].forEach(c=>c.classList.remove('selected'));
+      div.classList.add('selected');
+      // update color selection
+      document.querySelectorAll('.color-swatch').forEach(x=>{
+        x.classList.toggle('selected', x.style.background === rgbToCss(playerColor));
+      });
+      updateActiveItemsText();
+      return;
+    }
+    if (unlockedSkins.includes(skin.id)){
+      playerSkin = skin.id;
+      savePersistent();
+      [...div.parentElement.children].forEach(c=>c.classList.remove('selected'));
+      div.classList.add('selected');
+      // deselect colors
+      document.querySelectorAll('.color-swatch').forEach(x=>x.classList.remove('selected'));
+      updateActiveItemsText();
+      return;
+    }
+    if (totalScore >= skin.cost){
+      totalScore -= skin.cost;
+      unlockedSkins.push(skin.id);
+      savePersistent();
+      updateTotalScoreUI();
+      div.querySelector('button').textContent = '使用';
+      div.querySelector('button').onclick = ()=>{
+        playerSkin = skin.id;
+        savePersistent();
+        [...div.parentElement.children].forEach(c=>c.classList.remove('selected'));
+        div.classList.add('selected');
+        document.querySelectorAll('.color-swatch').forEach(x=>x.classList.remove('selected'));
+        updateActiveItemsText();
+      };
+      [...div.parentElement.children].forEach(c=>c.classList.remove('selected'));
+      div.classList.add('selected');
+      playerSkin = skin.id;
+      document.querySelectorAll('.color-swatch').forEach(x=>x.classList.remove('selected'));
+      updateActiveItemsText();
+    } else {
+      showToast('积分不足！');
+    }
+  };
+  // Mark selected if currently active
+  if ((skin.id === null && !playerSkin) || (skin.id && skin.id === playerSkin)){
+    div.classList.add('selected');
+  }
+  return div;
+}
+function rgbToCss(color){
+  // best-effort comparison
+  return color;
+}
+function buyItem(key){
+  const it = ITEM_DEFS[key];
+  if (!it) return;
+  if (totalScore < it.cost){ showToast('积分不足！'); return; }
+  totalScore -= it.cost;
+  ownedItems[key] = (ownedItems[key]||0) + 1;
+  savePersistent();
+  updateTotalScoreUI();
+  const el = $('own-'+key);
+  if (el) el.textContent = ownedItems[key];
+  showToast(`已购买 ${it.name}（下一局生效）`);
+}
+function updateActiveItemsText(){
+  const arr = [];
+  if (playerSkin) arr.push('皮肤:'+SKIN_DEFS[playerSkin].name);
+  if (ownedItems.speed) arr.push('加速×'+ownedItems.speed);
+  if (ownedItems.slow) arr.push('减速×'+ownedItems.slow);
+  if (ownedItems.shield) arr.push('护盾×'+ownedItems.shield);
+  if (ownedItems.double) arr.push('双倍×'+ownedItems.double);
+  if (ownedItems.magnet) arr.push('磁铁×'+ownedItems.magnet);
+  $('active-items').textContent = arr.length ? arr.join(' · ') : '无';
+}
+
+/* ============================================================
+ * MODE START
+ * ============================================================ */
+function startMode(mode){
+  if (state._starting) return;
+  state._starting = true;
+  state.mode = mode;
+  state.scene = 'playing';
+  state.running = true;
+  state.paused = false;
+  state.frame = 0;
+  state.score = 0;
+  state.matchTime = mode === 'battle' ? 30 : 0;
+  state.showTraps = false;
+  state.hasKey = false;
+  state.goldFoodTimer = 0;
+  state.enemySpawnTimer = 0;
+  state.foods = []; state.goldFoodTimer = 0;
+  state.paintBoxes = [];
+  state.territory = new Set();
+  state.enemyTerritory = new Set();
+  state.enemies = [];
+  state.maze = null; state.mazeExit = null;
+  state.puzzle = null;
+  state.player = makeSnake(GRID, mode);
+  // Apply active items
+  activeItems = {
+    speed:  ownedItems.speed  > 0 ? (ownedItems.speed--, 1) : 0,
+    slow:   ownedItems.slow   > 0 ? (ownedItems.slow--,  1) : 0,
+    shield: ownedItems.shield > 0 ? (ownedItems.shield--, 1) : 0,
+    double: ownedItems.double > 0 ? (ownedItems.double--, 1) : 0,
+    magnet: ownedItems.magnet > 0 ? (ownedItems.magnet--, 1) : 0,
+  };
+  savePersistent();
+  updateActiveItemsText();
+
+  // Mode-specific init
+  if (mode === 'classic'){
+    for (let i=0;i<80;i++) spawnFood('red');
+    for (let i=0;i<12;i++) spawnFood('gold');
+    if (aiSpawnEnabled) state.enemies.push(makeAI(true));
+  } else if (mode === 'battle'){
+    for (let i=0;i<70;i++) spawnFood('red');
+    for (let i=0;i<10;i++) spawnFood('gold');
+    // AI
+    state.enemies.push(makeAI(true));
+  } else if (mode === 'paint'){
+    state.player.paint = 200;
+    state.player.maxPaint = 200;
+    state.player.hp = 3; state.player.maxHp = 3;
+    spawnPaintBox(); spawnPaintBox();
+    // AI
+    const ai = makeAI(true);
+    ai.paint = 200; ai.maxPaint = 200;
+    ai.hp = 3; ai.maxHp = 3;
+    state.enemies.push(ai);
+  } else if (mode === 'maze'){
+    state.maze = generateMaze(MAZE_W, MAZE_H);
+    state.mazeExit = { x: MAZE_W-2, y: MAZE_H-2 };
+    // Place player at (1,1) with length 3 heading right
+    state.player.snake = [{x:1,y:1},{x:2,y:1},{x:3,y:1}];
+    state.player.dir = DIR.RIGHT;
+    state.player.nextDirs = [DIR.RIGHT];
+    // Some food in maze
+    for (let i=0;i<30;i++) spawnFoodInMaze('red');
+    for (let i=0;i<8;i++) spawnFoodInMaze('gold');
+  } else if (mode === 'puzzle'){
+    state.puzzle = generatePuzzleRoom();
+    state.player.snake = [{x:2,y:2},{x:2,y:3},{x:2,y:4}];
+    state.player.dir = DIR.UP;
+    state.player.nextDirs = [DIR.UP];
+    state.player.hp = 3; state.player.maxHp = 3;
+  } else if (mode === 'survival'){
+    for (let i=0;i<70;i++) spawnFood('red');
+    for (let i=0;i<8;i++) spawnFood('gold');
+    // AI only if enabled in settings
+    if (aiSpawnEnabled){
+      for (let i=0;i<2;i++) state.enemies.push(makeAI(false));
+    }
+  }
+
+  $('start-panel').classList.add('hidden');
+  $('settings-panel').classList.add('hidden');
+  $('shop-panel').classList.add('hidden');
+  $('hud').classList.remove('invisible');
+  $('player-stats').classList.toggle('invisible', mode !== 'paint');
+  $('enemy-stats').classList.toggle('invisible', mode !== 'paint');
+  hideModal();
+
+  // Center camera on player start
+  centerCameraImmediate();
+  state._starting = false;
+}
+function makeSnake(start, mode){
+  const s = {
+    snake: [{x:MAP_SIZE/2|0, y:MAP_SIZE/2|0},
+            {x:(MAP_SIZE/2|0)-1, y:MAP_SIZE/2|0},
+            {x:(MAP_SIZE/2|0)-2, y:MAP_SIZE/2|0}],
+    dir: DIR.RIGHT,
+    nextDirs: [DIR.RIGHT],
+    alive: true,
+    spectator: false,
+    color: playerColor,
+    skin: playerSkin,
+    shield: 0,
+    paint: 0, maxPaint: 0,
+    hp: 1, maxHp: 1,
+    invuln: 0,
+  };
+  return s;
+}
+function makeAI(useAI){
+  // Spawn at safe location: away from walls AND away from player
+  const margin = 3;             // cells from edge (smaller for 600x600 map)
+  let x, y, tries=0;
+  while (tries < 50){
+    x = margin + randInt(MAP_SIZE - margin*2);
+    y = margin + randInt(MAP_SIZE - margin*2);
+    if (!cellsNearPlayer(x, y, 40)) break;
+    tries++;
+  }
+  // Pick a direction that is NOT immediately into a wall
+  const safeDirs = [];
+  if (x > margin)            safeDirs.push(DIR.LEFT);
+  if (x < MAP_SIZE-margin-1) safeDirs.push(DIR.RIGHT);
+  if (y > margin)            safeDirs.push(DIR.UP);
+  if (y < MAP_SIZE-margin-1) safeDirs.push(DIR.DOWN);
+  const initDir = safeDirs.length ? safeDirs[randInt(safeDirs.length)] : DIR.RIGHT;
+  // Build snake body behind head (in the opposite direction)
+  const body = [
+    {x, y},
+    {x: x - initDir.x, y: y - initDir.y},
+    {x: x - initDir.x*2, y: y - initDir.y*2},
+  ];
+  return {
+    snake: body,
+    dir: initDir,
+    nextDirs: [],
+    alive: true,
+    spectator: false,
+    color: COLORS.blue,
+    smarts: DIFFICULTY[difficulty].aiSmarts,
+    paint: 100, maxPaint: 100,
+    hp: 3, maxHp: 3,
+    invuln: 0,
+    useAI,
+  };
+}
+function cellsNearPlayer(x, y, r){
+  if (!state.player) return false;
+  const h = state.player.snake[0];
+  return Math.abs(h.x - x) < r && Math.abs(h.y - y) < r;
+}
+
+/* ============================================================
+ * FOOD / ENTITY HELPERS
+ * ============================================================ */
+function isOccupied(x, y, opts={}){
+  if (state.player && state.player.alive && state.player.snake.some(s=>s.x===x && s.y===y)) return true;
+  for (const e of state.enemies){
+    if (!e.alive) continue;
+    if (e.snake.some(s=>s.x===x && s.y===y)) return true;
+  }
+  if (opts.includeFood){
+    for (const f of state.foods) if (f.x===x && f.y===y) return true;
+  }
+  return false;
+}
+function spawnFood(type){
+  // Spawn near the player for visibility (within a ring around the head)
+  if (!state.player) return false;
+  const h = state.player.snake[0];
+  // Inner ring (visible area + a bit beyond) — most spawns here
+  const innerR = 20;     // cells
+  const outerR = 50;     // cells
+  for (let i=0;i<80;i++){
+    // 70% chance near player, 30% anywhere on map
+    let x, y;
+    if (Math.random() < 0.7){
+      const ang = Math.random() * Math.PI * 2;
+      const r = innerR + Math.random() * (outerR - innerR);
+      x = Math.round(h.x + Math.cos(ang) * r);
+      y = Math.round(h.y + Math.sin(ang) * r);
+      if (x < 0 || x >= MAP_SIZE || y < 0 || y >= MAP_SIZE) continue;
+    } else {
+      x = randInt(MAP_SIZE); y = randInt(MAP_SIZE);
+    }
+    if (isOccupied(x, y, {includeFood:true})) continue;
+    if (state.foods.some(f=>f.x===x && f.y===y)) continue;
+    state.foods.push({x, y, type});
+    return true;
+  }
+  return false;
+}
+function spawnFoodInMaze(type){
+  for (let i=0;i<200;i++){
+    const x = randInt(MAZE_W), y = randInt(MAZE_H);
+    if (state.maze[y][x] !== 0) continue;
+    if (isOccupied(x, y, {includeFood:true})) continue;
+    state.foods.push({x, y, type});
+    return true;
+  }
+  return false;
+}
+function spawnPaintBox(){
+  for (let i=0;i<60;i++){
+    const x = randInt(MAP_SIZE), y = randInt(MAP_SIZE);
+    if (isOccupied(x, y)) continue;
+    state.paintBoxes.push({x, y});
+    return;
+  }
+}
+function spawnEnemyAI(){
+  if (!aiSpawnEnabled) return false;
+  if (state.enemies.length >= 5) return false;
+  state.enemies.push(makeAI(true));
+  return true;
+}
+
+/* ============================================================
+ * INPUT
+ * ============================================================ */
+function onKeyDown(e){
+  const k = e.key;
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(k)){
+    e.preventDefault();
+  }
+  // ESC: return to menu (from playing or over)
+  if (k === 'Escape'){
+    if (state.scene === 'playing' || state.scene === 'over'){
+      e.preventDefault();
+      if (confirm('返回主菜单？本局进度将丢失。')) {
+        backToMenu();
+      }
+      return;
+    }
+  }
+  if (state.scene === 'menu' || state.scene === 'settings' || state.scene === 'shop') return;
+  if (!state.player) return;
+
+  // Direction queueing
+  const turnBased = state.mode === 'maze' || state.mode === 'puzzle';
+  if (k === 'ArrowUp')    { enqueueDir(DIR.UP);    if (turnBased) doStep(); }
+  else if (k === 'ArrowDown')  { enqueueDir(DIR.DOWN);  if (turnBased) doStep(); }
+  else if (k === 'ArrowLeft')  { enqueueDir(DIR.LEFT);  if (turnBased) doStep(); }
+  else if (k === 'ArrowRight') { enqueueDir(DIR.RIGHT); if (turnBased) doStep(); }
+  else if (k === ' '){
+    if (state.scene === 'over'){
+      hideModal();
+    } else if (state.mode === 'puzzle' || state.mode === 'maze'){
+      // Pause is no-op now since turn-based; keep as no-op (snake only moves on arrow press)
+      showToast('按方向键移动');
+    } else if (state.scene === 'over'){
+      hideModal();
+    } else {
+      // Restart current mode (with debounce)
+      if (state._spaceBusy) return;
+      state._spaceBusy = true;
+      setTimeout(()=>{ state._spaceBusy = false; }, 300);
+      startMode(state.mode);
+    }
+  }
+}
+function doStep(){
+  if (state.scene !== 'playing' || state.paused) return;
+  try { tick(); } catch (err) { console.error('Step error:', err); gameOver('发生错误：'+err.message); }
+}
+function enqueueDir(d){
+  if (!state.player) return;
+  // Avoid 180-degree reversal against the last queued or current dir
+  const last = state.player.nextDirs.length
+    ? state.player.nextDirs[state.player.nextDirs.length-1]
+    : state.player.dir;
+  if (last.x + d.x === 0 && last.y + d.y === 0) return;
+  if (state.player.nextDirs.length < 3) state.player.nextDirs.push(d);
+}
+
+/* ============================================================
+ * MAIN LOOP
+ * ============================================================ */
+let lastTime = performance.now();
+let moveAcc = 0;
+
+function loop(now){
+  const dt = now - lastTime;
+  lastTime = now;
+
+  // Maze & Puzzle: turn-based, snake doesn't auto-move
+  const turnBased = state.mode === 'maze' || state.mode === 'puzzle';
+
+  if (state.scene === 'playing' && !state.paused){
+    moveAcc += dt;
+    if (turnBased){
+      // No auto-move; reset accumulator so snake only moves when player presses arrow
+      moveAcc = 0;
+    } else {
+      const interval = getMoveInterval();
+      let safety = 0;
+      while (moveAcc >= interval && safety < 8){
+        moveAcc -= interval;
+        try { tick(); } catch (err) { console.error('Tick error:', err); gameOver('发生错误：'+err.message); break; }
+        safety++;
+        if (state.scene !== 'playing') break;
+      }
+    }
+    state.frame++;
+  }
+  render();
+  requestAnimationFrame(loop);
+}
+function getMoveInterval(){
+  let ms = customSpeed || DIFFICULTY[difficulty].moveMs;
+  if (activeItems.speed) ms = Math.max(35, ms * 0.7);
+  if (activeItems.slow)  ms = ms * 1.25;
+  if (state.mode === 'puzzle' && state.paused) return 9999;
+  return ms;
+}
+
+/* ============================================================
+ * TICK (one movement step)
+ * ============================================================ */
+function tick(){
+  if (!state.player) return;
+
+  // Mode-specific update
+  if (state.mode === 'battle'){
+    state.matchTime -= getMoveInterval()/1000;
+    if (state.matchTime <= 0){
+      endBattleByTime();
+      return;
+    }
+  }
+  if (state.mode === 'paint'){
+    // Drain paint over time
+    const drain = 0.2;
+    state.player.paint = Math.max(0, state.player.paint - drain);
+    for (const e of state.enemies) e.paint = Math.max(0, e.paint - drain);
+  }
+  if ((state.mode === 'survival' || state.mode === 'classic') && aiSpawnEnabled){
+    state.enemySpawnTimer += getMoveInterval();
+    if (state.enemySpawnTimer > 12000){
+      state.enemySpawnTimer = 0;
+      const spawned = spawnEnemyAI();
+      if (spawned) showToast('⚠ 新 AI 出现！');
+    }
+  }
+
+  // Move player (consume direction)
+  movePlayerOne();
+  // Move AI
+  for (const e of state.enemies) moveAIOne(e);
+
+  // Spawn more food
+  maintainFood();
+
+  // Magnet effect: pull food toward player head occasionally
+  if (activeItems.magnet){
+    const head = state.player.snake[0];
+    for (const f of state.foods){
+      const dx = head.x - f.x, dy = head.y - f.y;
+      const d = Math.abs(dx) + Math.abs(dy);
+      if (d < 8 && d > 0){
+        if (Math.abs(dx) > Math.abs(dy)) f.x += Math.sign(dx);
+        else f.y += Math.sign(dy);
+      } else if (d <= 1){
+        // Will be eaten by move logic
+      }
+    }
+  }
+}
+
+function movePlayerOne(){
+  if (!state.player.alive) return;
+  // Consume next direction
+  if (state.player.nextDirs.length){
+    const nd = state.player.nextDirs.shift();
+    // Last check
+    if (nd.x + state.player.dir.x === 0 && nd.y + state.player.dir.y === 0){
+      // ignored (180) — keep current dir
+    } else {
+      state.player.dir = nd;
+    }
+  }
+  const head = state.player.snake[0];
+  const newHead = { x: head.x + state.player.dir.x, y: head.y + state.player.dir.y };
+  // Save the original tail in case of wall collision (for maze/puzzle)
+  const originalTail = state.player.snake[state.player.snake.length - 1];
+  state.player._savedTail = originalTail;
+  state.player.snake.unshift(newHead);
+
+  // Paint mode: mark territory
+  if (state.mode === 'paint'){
+    state.territory.add(newHead.x+','+newHead.y);
+  }
+
+  // Handle growth / pop tail
+  let grew = false;
+  // Check food
+  let ateIdx = -1;
+  for (let i=0;i<state.foods.length;i++){
+    if (state.foods[i].x === newHead.x && state.foods[i].y === newHead.y){
+      ateIdx = i; break;
+    }
+  }
+  if (ateIdx >= 0){
+    const f = state.foods[ateIdx];
+    state.foods.splice(ateIdx, 1);
+    const mult = activeItems.double ? 2 : 1;
+    const points = f.type === 'gold' ? 5 : 1;
+    addScore(points * mult);
+    grew = true;
+    if (f.type === 'gold'){
+      // schedule respawn
+      const t = setTimeout(()=>{ if (state.scene==='playing') spawnFood('gold'); }, 1500);
+      (state._goldRespawnTimers = state._goldRespawnTimers || []).push(t);
+    }
+  }
+  // Check paint box (paint mode)
+  if (state.mode === 'paint'){
+    for (let i=0;i<state.paintBoxes.length;i++){
+      if (state.paintBoxes[i].x === newHead.x && state.paintBoxes[i].y === newHead.y){
+        state.paintBoxes.splice(i, 1);
+        state.player.paint = Math.min(state.player.maxPaint, state.player.paint + 50);
+        setTimeout(()=>{ if (state.scene==='playing') spawnPaintBox(); }, 7000);
+        break;
+      }
+    }
+  }
+  // Handle growth / pop tail.
+  // In maze/puzzle (turn-based, wall-aware) modes we DO NOT pop the tail here:
+  // the mode-specific collision handler (checkMazeCollisions / checkPuzzleCollisions)
+  // will only pop the tail if the move is actually valid (i.e. not blocked by a wall).
+  // This prevents the snake from losing length on blocked moves.
+  if (state.mode === 'maze' || state.mode === 'puzzle'){
+    // Save grow flag for the collision handler to consult
+    state.player._pendingGrowth = grew;
+  } else if (state.mode === 'paint'){
+    // Paint mode always consumes trail (regardless of growth)
+    state.player.snake.pop();
+  } else {
+    // Classic / survival / battle: standard snake rule
+    if (!grew){
+      state.player.snake.pop();
+    }
+  }
+
+  // Check collisions (mode-specific)
+  if (state.mode === 'classic' || state.mode === 'survival'){
+    checkClassicCollisions();
+  } else if (state.mode === 'battle'){
+    checkBattleCollisions();
+  } else if (state.mode === 'paint'){
+    checkPaintCollisions();
+  } else if (state.mode === 'maze'){
+    checkMazeCollisions();
+  } else if (state.mode === 'puzzle'){
+    checkPuzzleCollisions();
+  }
+
+  if (state.player.alive) updateHUD();
+}
+
+function moveAIOne(e){
+  if (!e.alive) return;
+  // AI decision
+  if (e.useAI){
+    decideAIDir(e);
+  } else {
+    if (Math.random() < 0.04){
+      const valid = [DIR.UP,DIR.DOWN,DIR.LEFT,DIR.RIGHT].filter(d => !(d.x + e.dir.x === 0 && d.y + e.dir.y === 0));
+      e.dir = choice(valid);
+    }
+  }
+  const head = e.snake[0];
+  const newHead = { x: head.x + e.dir.x, y: head.y + e.dir.y };
+
+  if (state.mode === 'paint'){
+    state.enemyTerritory.add(newHead.x+','+newHead.y);
+  }
+  e.snake.unshift(newHead);
+
+  // AI eats food
+  let grew = false;
+  for (let i=0;i<state.foods.length;i++){
+    if (state.foods[i].x === newHead.x && state.foods[i].y === newHead.y){
+      const f = state.foods[i];
+      state.foods.splice(i, 1);
+      grew = true;
+      if (f.type === 'gold'){
+        const t = setTimeout(()=>{ if (state.scene==='playing') spawnFood('gold'); }, 1500);
+        (state._goldRespawnTimers = state._goldRespawnTimers || []).push(t);
+      }
+      break;
+    }
+  }
+  if (!grew) e.snake.pop();
+
+  // AI collision: walls / self / player
+  if (isOutOfMap(newHead.x, newHead.y)){
+    killEntity(e, '撞墙');
+    return;
+  }
+  for (let i=1;i<e.snake.length;i++){
+    if (e.snake[i].x === newHead.x && e.snake[i].y === newHead.y){
+      killEntity(e, '撞到自己');
+      return;
+    }
+  }
+  if (state.player && state.player.alive && e.snake.length>1){
+    for (let i=1;i<state.player.snake.length;i++){
+      if (state.player.snake[i].x === newHead.x && state.player.snake[i].y === newHead.y){
+        killEntity(e, '撞玩家蛇身');
+        return;
+      }
+    }
+  }
+}
+
+function decideAIDir(e){
+  const head = e.snake[0];
+  const smarts = e.smarts;
+  // 1) Avoid wall proximity
+  // 2) Avoid self body a bit
+  // 3) Head toward nearest food (sometimes)
+  // 4) Bias toward player
+  const candidates = [DIR.UP, DIR.DOWN, DIR.LEFT, DIR.RIGHT].filter(d => !(d.x + e.dir.x === 0 && d.y + e.dir.y === 0));
+  // Score each candidate
+  const scored = candidates.map(d=>{
+    const nx = head.x + d.x, ny = head.y + d.y;
+    let score = 0;
+    // Wall avoidance
+    const distToEdge = Math.min(nx, ny, MAP_SIZE-1-nx, MAP_SIZE-1-ny);
+    if (distToEdge < 5) score -= 200;
+    else if (distToEdge < 20) score -= 20;
+    // Self avoidance
+    for (let i=0;i<e.snake.length-1;i++){
+      if (e.snake[i].x === nx && e.snake[i].y === ny){ score -= 100; }
+    }
+    // Player avoidance / chase
+    if (state.player && state.player.alive){
+      const ph = state.player.snake[0];
+      const dToP = Math.abs(nx-ph.x)+Math.abs(ny-ph.y);
+      // In battle: avoid player head, chase its body
+      if (state.mode === 'battle' || state.mode === 'paint' || state.mode === 'survival'){
+        if (dToP < 2) score -= 60;
+        else if (dToP < 8 && Math.random()<0.5) score -= 10;
+        // Bonus for going near player body
+        for (let i=2;i<state.player.snake.length;i++){
+          if (state.player.snake[i].x === nx && state.player.snake[i].y === ny){
+            score += 5;
+          }
+        }
+      }
+    }
+    // Food attraction
+    if (state.mode !== 'paint'){
+      let nearest = null, nd = 99999;
+      for (const f of state.foods){
+        const dd = Math.abs(nx-f.x)+Math.abs(ny-f.y);
+        if (dd < nd){ nd = dd; nearest = f; }
+      }
+      if (nearest){
+        score += Math.max(0, 30 - nd*0.5) * (0.5 + smarts*0.5);
+      }
+    }
+    // Paint box attraction
+    if (state.mode === 'paint' && e.paint < 80){
+      let nearest = null, nd = 99999;
+      for (const b of state.paintBoxes){
+        const dd = Math.abs(nx-b.x)+Math.abs(ny-b.y);
+        if (dd < nd){ nd = dd; nearest = b; }
+      }
+      if (nearest) score += Math.max(0, 50 - nd) * smarts;
+    }
+    // Random noise
+    score += Math.random() * 5;
+    return { d, score };
+  });
+  scored.sort((a,b)=>b.score - a.score);
+  // Pick top with some probability
+  let chosen = scored[0].d;
+  if (Math.random() > smarts && scored.length>1){
+    chosen = scored[1].d;
+  }
+  e.dir = chosen;
+}
+
+function killEntity(e, reason){
+  e.alive = false;
+  e.spectator = true;
+  // Convert body to food
+  for (let i=0;i<e.snake.length;i++){
+    if (Math.random() < (e.snake.length>8 ? 0.5 : 0.3)){
+      state.foods.push({x: e.snake[i].x, y: e.snake[i].y, type: i%5===0 ? 'gold':'red'});
+    }
+  }
+  if (state.mode === 'paint'){
+    // Drop some paint
+    for (let i=0;i<e.snake.length;i++){
+      state.enemyTerritory.add(e.snake[i].x+','+e.snake[i].y);
+    }
+  }
+}
+
+/* ============================================================
+ * COLLISIONS
+ * ============================================================ */
+function checkClassicCollisions(){
+  const head = state.player.snake[0];
+  if (isOutOfMap(head.x, head.y)){ gameOver('撞到地图边界！'); return; }
+  for (let i=1;i<state.player.snake.length;i++){
+    if (state.player.snake[i].x===head.x && state.player.snake[i].y===head.y){
+      gameOver('撞到自己了！'); return;
+    }
+  }
+  // AI snakes
+  for (const e of state.enemies){
+    if (!e.alive) continue;
+    for (let i=0;i<e.snake.length;i++){
+      if (e.snake[i].x===head.x && e.snake[i].y===head.y){
+        // Hit enemy
+        if (i === 0){
+          if (useShield()){ /* survive */ }
+          else gameOver('与敌人正面对撞！');
+        } else {
+          // Kill enemy + score
+          const reward = e.snake.length;
+          addScore(reward);
+          killEntity(e, '撞到玩家');
+        }
+        return;
+      }
+    }
+  }
+}
+function checkBattleCollisions(){
+  const head = state.player.snake[0];
+  if (isOutOfMap(head.x, head.y)){ gameOver('撞到地图边界！'); return; }
+  for (let i=1;i<state.player.snake.length;i++){
+    if (state.player.snake[i].x===head.x && state.player.snake[i].y===head.y){
+      gameOver('撞到自己了！'); return;
+    }
+  }
+  for (const e of state.enemies){
+    if (!e.alive) continue;
+    for (let i=0;i<e.snake.length;i++){
+      if (e.snake[i].x===head.x && e.snake[i].y===head.y){
+        if (i === 0){
+          if (useShield()){}
+          else gameOver('与AI正面对撞！');
+        } else {
+          const reward = e.snake.length * 2;
+          addScore(reward);
+          killEntity(e, '撞到玩家');
+          showToast(`击败AI +${reward}`);
+        }
+        return;
+      }
+    }
+  }
+}
+function checkPaintCollisions(){
+  const head = state.player.snake[0];
+  if (isOutOfMap(head.x, head.y)){ gameOver('撞到地图边界！'); return; }
+  for (let i=1;i<state.player.snake.length;i++){
+    if (state.player.snake[i].x===head.x && state.player.snake[i].y===head.y){
+      gameOver('撞到自己了！'); return;
+    }
+  }
+  // Enemy contact
+  for (const e of state.enemies){
+    if (!e.alive) continue;
+    let headHit = false;
+    for (let i=0;i<e.snake.length;i++){
+      if (e.snake[i].x===head.x && e.snake[i].y===head.y){
+        if (i === 0) headHit = true;
+      }
+    }
+    if (headHit){
+      if (!useShield()){
+        e.hp = Math.max(0, e.hp - 1);
+        flashScreen();
+        if (e.hp <= 0){ killEntity(e, '血量耗尽'); addScore(20); }
+        else showToast(`击中AI! 剩余血量 ${e.hp}`);
+        // Knockback: don't grow
+        state.player.snake.pop();
+        return;
+      } else {
+        return;
+      }
+    }
+  }
+  // Player on enemy territory -> damage every 6 sec
+  if (state.enemyTerritory.has(head.x+','+head.y)){
+    state.player._terrDmg = (state.player._terrDmg||0) + getMoveInterval();
+    if (state.player._terrDmg > 6000){
+      state.player._terrDmg = 0;
+      state.player.hp = Math.max(0, state.player.hp - 1);
+      flashScreen();
+      if (state.player.hp <= 0){ gameOver('血量耗尽！'); return; }
+      showToast(`处于敌方领地! 血量-${1} (${state.player.hp} left)`);
+    }
+  } else {
+    state.player._terrDmg = Math.max(0, (state.player._terrDmg||0) - getMoveInterval()*0.5);
+  }
+  // Player paint empty?
+  if (state.player.paint <= 0){
+    gameOver('颜料耗尽！');
+  }
+  // Update bars
+  updatePaintBars();
+}
+function checkMazeCollisions(){
+  const head = state.player.snake[0];
+  if (head.x < 0 || head.y < 0 || head.x >= MAZE_W || head.y >= MAZE_H){
+    // Hit outer wall: undo move (just remove the new head; tail was NOT popped by movePlayerOne)
+    state.player.snake.shift();
+    return;
+  }
+  if (state.maze[head.y][head.x] === 1){
+    // Hit wall: undo move (just remove the new head; tail was NOT popped by movePlayerOne)
+    state.player.snake.shift();
+    return;
+  }
+  // Valid move: now pop the tail (if the snake didn't grow)
+  if (!state.player._pendingGrowth){
+    state.player.snake.pop();
+  }
+  if (head.x === state.mazeExit.x && head.y === state.mazeExit.y){
+    const bonus = 30 + randInt(20);
+    addScore(bonus);
+    endMode(true, `抵达出口！+${bonus} 积分`);
+  }
+}
+function checkPuzzleCollisions(){
+  const head = state.player.snake[0];
+  if (head.x < 0 || head.y < 0 || head.x >= PUZZLE_W || head.y >= PUZZLE_H){
+    // Hit outer wall: undo move (just remove the new head; tail was NOT popped by movePlayerOne)
+    state.player.snake.shift();
+    return;
+  }
+  const p = state.puzzle;
+  // Walls: undo move (no tail pop)
+  if (p.walls[head.y][head.x]){
+    state.player.snake.shift();
+    return;
+  }
+  // Doors (locked): undo move (no tail pop)
+  for (const d of p.doors){
+    if (d.x===head.x && d.y===head.y && d.locked){
+      state.player.snake.shift();
+      return;
+    }
+  }
+  // Traps: lose HP but KEEP the move (pop tail if didn't grow)
+  for (const t of p.traps){
+    if (t.x===head.x && t.y===head.y){
+      if (useShield()){ showToast('护盾抵挡了陷阱！'); state.player.snake.shift(); if (!state.player._pendingGrowth) state.player.snake.pop(); return; }
+      state.player.hp = Math.max(0, state.player.hp - 1);
+      flashScreen();
+      if (state.player.hp <= 0){
+        // Respawn at start
+        state.player.snake = [{x:2,y:2},{x:2,y:3},{x:2,y:4}];
+        state.player.dir = DIR.UP; state.player.nextDirs = [DIR.UP];
+        state.player.hp = state.player.maxHp;
+        showToast('生命耗尽，已在起点复活');
+        return;
+      }
+      showToast(`踩到陷阱 血量-${1}`);
+      // Trap consumes the move — pop tail if didn't grow
+      if (!state.player._pendingGrowth) state.player.snake.pop();
+      return;
+    }
+  }
+  // Switches (KEEP move)
+  for (const sw of p.switches){
+    if (sw.x===head.x && sw.y===head.y && !sw.active){
+      sw.active = true;
+      // Toggle nearest door
+      const nearest = p.doors.filter(d=>!d.locked===false || true).sort((a,b)=>distManhattan(sw,a)-distManhattan(sw,b))[0];
+      if (nearest){ nearest.locked = false; showToast('门已打开！'); }
+    }
+  }
+  // Key (KEEP move)
+  for (let i=0;i<p.keys.length;i++){
+    const k = p.keys[i];
+    if (k.x===head.x && k.y===head.y){
+      state.hasKey = true;
+      p.keys.splice(i,1);
+      showToast('获得钥匙！');
+      break;
+    }
+  }
+  // Exit
+  if (head.x === p.exit.x && head.y === p.exit.y){
+    if (state.hasKey){
+      const bonus = 40 + randInt(30);
+      addScore(bonus);
+      endMode(true, `解密成功！+${bonus} 积分`);
+    } else {
+      showToast('需要钥匙开门！');
+      // Block movement: undo (just remove the new head, no tail pop)
+      state.player.snake.shift();
+      return;
+    }
+  }
+  // Default (valid move, no return above): pop tail if didn't grow
+  if (!state.player._pendingGrowth){
+    state.player.snake.pop();
+  }
+}
+
+function useShield(){
+  if (activeItems.shield > 0){
+    activeItems.shield--;
+    showToast('护盾抵消了撞击！');
+    return true;
+  }
+  if (state.player.shield && state.player.shield > 0){
+    state.player.shield--;
+    showToast('护盾抵消了撞击！');
+    return true;
+  }
+  return false;
+}
+
+function flashScreen(){
+  const f = $('flash');
+  f.classList.add('show');
+  setTimeout(()=> f.classList.remove('show'), 150);
+}
+
+/* ============================================================
+ * FOOD MAINTENANCE / SCORE
+ * ============================================================ */
+function maintainFood(){
+  const target = state.mode === 'survival' ? 50 : 80;
+  const goldTarget = state.mode === 'nightmare' ? 6 : 12;
+  // Cull foods that are too far from the player (keeps density high in view)
+  if (state.player && state.mode !== 'maze' && state.mode !== 'puzzle'){
+    const h = state.player.snake[0];
+    const maxR = 60; // cells (smaller for 600x600 map)
+    const maxR2 = maxR * maxR;
+    if (state.foods.length > target * 1.5){
+      state.foods = state.foods.filter(f=>{
+        const dx = f.x - h.x, dy = f.y - h.y;
+        return (dx*dx + dy*dy) <= maxR2;
+      });
+    }
+  }
+  let redCount = state.foods.filter(f=>f.type==='red').length;
+  let goldCount = state.foods.filter(f=>f.type==='gold').length;
+  while (redCount < target){ if (!spawnFood('red')) break; redCount++; }
+  while (goldCount < goldTarget){ if (!spawnFood('gold')) break; goldCount++; }
+  // Maze mode
+  if (state.mode === 'maze'){
+    let inMazeRed = 0, inMazeGold = 0;
+    for (const f of state.foods) if (f.x<MAZE_W && f.y<MAZE_H){
+      if (f.type==='red') inMazeRed++; else inMazeGold++;
+    }
+    while (inMazeRed < 25){ if (!spawnFoodInMaze('red')) break; inMazeRed++; }
+    while (inMazeGold < 6){ if (!spawnFoodInMaze('gold')) break; inMazeGold++; }
+  }
+}
+function addScore(p){
+  state.score += p;
+  totalScore += p;
+  savePersistent();
+  updateTotalScoreUI();
+}
+function updateHUD(){
+  $('hud-score').textContent = state.score;
+  $('hud-len').textContent = state.player ? state.player.snake.length : 0;
+  if (state.mode === 'battle'){
+    $('hud-time').textContent = Math.max(0, state.matchTime).toFixed(1);
+  } else if (state.mode === 'paint'){
+    updatePaintBars();
+  }
+}
+function updatePaintBars(){
+  const p = state.player;
+  const e = state.enemies[0];
+  if (p){
+    $('player-paint').style.width = ((p.paint/p.maxPaint)*100).toFixed(1) + '%';
+    $('player-hp').style.width = ((p.hp/p.maxHp)*100).toFixed(1) + '%';
+  }
+  if (e){
+    $('enemy-paint').style.width = ((e.paint/e.maxPaint)*100).toFixed(1) + '%';
+    $('enemy-hp').style.width = ((e.hp/e.maxHp)*100).toFixed(1) + '%';
+  }
+}
+
+/* ============================================================
+ * GAME OVER / END
+ * ============================================================ */
+function gameOver(reason){
+  if (state.scene !== 'playing') return;
+  state.scene = 'over';
+  state.running = false;
+  const reward = state.score;
+  let title = 'GAME OVER', cls = 'lose';
+  showModal({title, cls, text: reason, reward: `本局得分: ${reward} · 累计: ${totalScore}`, btn:'再来一局 (Space)'});
+}
+function endMode(success, reason){
+  state.scene = 'over';
+  state.running = false;
+  showModal({
+    title: success ? 'MISSION COMPLETE' : 'GAME OVER',
+    cls: success ? 'win' : 'lose',
+    text: reason,
+    reward: `本局: ${state.score} · 累计: ${totalScore}`,
+    btn: '再来一局 (Space)'
+  });
+}
+function endBattleByTime(){
+  state.scene = 'over';
+  state.running = false;
+  const pl = state.player.alive ? state.player.snake.length : 0;
+  const ai = state.enemies[0] && state.enemies[0].alive ? state.enemies[0].snake.length : 0;
+  let title, cls, reward = 0;
+  if (pl > ai){
+    title = 'VICTORY'; cls = 'win';
+    reward = 10 + randInt(21);
+    addScore(reward);
+  } else if (pl < ai){
+    title = 'DEFEAT'; cls = 'lose';
+  } else {
+    title = 'DRAW'; cls = 'draw';
+    reward = 5; addScore(reward);
+  }
+  showModal({
+    title, cls,
+    text: `你: ${pl}格 · AI: ${ai}格`,
+    reward: reward ? `+${reward} 积分` : '',
+    btn: '再来一局 (Space)'
+  });
+}
+function showModal(o){
+  if (state._modalBusy) return;
+  state._modalBusy = true;
+  $('modal-title').textContent = o.title;
+  $('modal-title').className = o.cls;
+  $('modal-text').textContent = o.text;
+  $('modal-reward').textContent = o.reward || '';
+  $('modal-btn').textContent = o.btn || '确定';
+  $('modal').classList.remove('hidden');
+}
+function hideModal(){
+  $('modal').classList.add('hidden');
+  state._modalBusy = false;
+  if (state._restarting) return;
+  state._restarting = true;
+  if (state.scene === 'over' || state.scene === 'playing'){
+    // Restart same mode
+    if (state.mode) startMode(state.mode);
+    else backToMenu();
+  }
+  state._restarting = false;
+}
+function backToMenu(){
+  state.scene = 'menu';
+  state.mode = null;
+  state.paused = false;
+  $('start-panel').classList.remove('hidden');
+  $('settings-panel').classList.add('hidden');
+  $('shop-panel').classList.add('hidden');
+  $('hud').classList.add('invisible');
+  $('player-stats').classList.add('invisible');
+  $('enemy-stats').classList.add('invisible');
+  $('exit-btn').classList.add('invisible');
+  $('modal').classList.add('hidden');
+  // Reset any timers
+  if (state._goldRespawnTimers) state._goldRespawnTimers.forEach(t=>clearTimeout(t));
+  state._goldRespawnTimers = [];
+}
+
+/* ============================================================
+ * MAZE GENERATION (recursive backtracking)
+ * ============================================================ */
+function generateMaze(w, h){
+  // w,h must be odd
+  if (w%2===0) w++;
+  if (h%2===0) h++;
+  const grid = [];
+  for (let y=0;y<h;y++){
+    grid.push(new Array(w).fill(1));
+  }
+  // Carve from (1,1)
+  const stack = [[1,1]];
+  grid[1][1] = 0;
+  while (stack.length){
+    const [x,y] = stack[stack.length-1];
+    const dirs = [[2,0],[-2,0],[0,2],[0,-2]].sort(()=>Math.random()-0.5);
+    let carved = false;
+    for (const [dx,dy] of dirs){
+      const nx = x+dx, ny = y+dy;
+      if (nx>0 && nx<w-1 && ny>0 && ny<h-1 && grid[ny][nx]===1){
+        grid[y+dy/2][x+dx/2] = 0;
+        grid[ny][nx] = 0;
+        stack.push([nx,ny]);
+        carved = true;
+        break;
+      }
+    }
+    if (!carved) stack.pop();
+  }
+  // Knock out a few extra walls for loops (still solvable)
+  for (let i=0;i<(w*h)*0.01;i++){
+    const x = 1 + randInt((w-3)/2)*2;
+    const y = 1 + randInt((h-3)/2)*2;
+    const sides = [[1,0],[-1,0],[0,1],[0,-1]];
+    for (const [dx,dy] of sides){
+      const nx=x+dx, ny=y+dy;
+      if (nx>0 && nx<w-1 && ny>0 && ny<h-1 && grid[ny][nx]===1){
+        if (Math.random()<0.5) grid[ny][nx]=0;
+      }
+    }
+  }
+  return grid;
+}
+
+/* ============================================================
+ * PUZZLE ROOM GENERATION
+ * ============================================================ */
+function generatePuzzleRoom(){
+  // Outer walls
+  const walls = [];
+  for (let y=0;y<PUZZLE_H;y++){
+    const row = [];
+    for (let x=0;x<PUZZLE_W;x++){
+      const border = (x===0 || y===0 || x===PUZZLE_W-1 || y===PUZZLE_H-1);
+      row.push(border ? 1 : 0);
+    }
+    walls.push(row);
+  }
+  // Add interior walls
+  for (let i=0;i<25;i++){
+    const w = 1 + randInt(2);
+    const h = 1 + randInt(2);
+    const x = 2 + randInt(PUZZLE_W-6);
+    const y = 2 + randInt(PUZZLE_H-6);
+    for (let dy=0;dy<h;dy++) for (let dx=0;dx<w;dx++){
+      if (x+dx<PUZZLE_W-1 && y+dy<PUZZLE_H-1) walls[y+dy][x+dx] = 1;
+    }
+  }
+  // Make sure start (2,2)-(2,4) is free
+  walls[2][2]=0; walls[3][2]=0; walls[4][2]=0;
+  // Traps
+  const traps = [];
+  for (let i=0;i<6;i++){
+    let x,y,tries=0;
+    do { x=2+randInt(PUZZLE_W-4); y=2+randInt(PUZZLE_H-4); tries++; } while (tries<40 && (walls[y][x] || traps.some(t=>t.x===x&&t.y===y)));
+    traps.push({x,y});
+  }
+  // Switches
+  const switches = [];
+  for (let i=0;i<3;i++){
+    let x,y,tries=0;
+    do { x=2+randInt(PUZZLE_W-4); y=2+randInt(PUZZLE_H-4); tries++; } while (tries<40 && (walls[y][x] || switches.some(s=>s.x===x&&s.y===y) || traps.some(t=>t.x===x&&t.y===y)));
+    switches.push({x,y,active:false});
+  }
+  // Doors
+  const doors = [];
+  for (let i=0;i<3;i++){
+    let x,y,tries=0;
+    do { x=2+randInt(PUZZLE_W-4); y=2+randInt(PUZZLE_H-4); tries++; } while (tries<40 && (walls[y][x] || doors.some(d=>d.x===x&&d.y===y)));
+    doors.push({x,y,locked:true});
+  }
+  // Key
+  let kx,ky,tries=0;
+  do { kx=2+randInt(PUZZLE_W-4); ky=2+randInt(PUZZLE_H-4); tries++; } while (tries<40 && (walls[ky][kx] || (kx<6 && ky<6)));
+  const keys = [{x:kx, y:ky}];
+  // Exit
+  let ex,ey,tries2=0;
+  do { ex=PUZZLE_W-3-randInt(2); ey=PUZZLE_H-3-randInt(2); tries2++; } while (tries2<40 && (walls[ey][ex] || (Math.abs(ex-2)<4 && Math.abs(ey-2)<4)));
+  const exit = {x:ex, y:ey};
+  // Ensure exit cell is open
+  walls[ey][ex] = 0;
+  return { walls, traps, switches, doors, keys, exit };
+}
+
+/* ============================================================
+ * RENDER
+ * ============================================================ */
+function centerCameraImmediate(){
+  const head = state.player.snake[0];
+  state.camera.tx = head.x * GRID - CANVAS_W/2;
+  state.camera.ty = head.y * GRID - CANVAS_H/2;
+  state.camera.x = clamp(state.camera.tx, 0, MAP_SIZE*GRID - CANVAS_W);
+  state.camera.y = clamp(state.camera.ty, 0, MAP_SIZE*GRID - CANVAS_H);
+}
+function updateCamera(){
+  if (state.mode === 'maze' || state.mode === 'puzzle') return; // fixed view
+  const head = state.player.snake[0];
+  state.camera.tx = head.x * GRID - CANVAS_W/2;
+  state.camera.ty = head.y * GRID - CANVAS_H/2;
+  // Smooth
+  state.camera.x += (clamp(state.camera.tx, 0, MAP_SIZE*GRID - CANVAS_W) - state.camera.x) * 0.18;
+  state.camera.y += (clamp(state.camera.ty, 0, MAP_SIZE*GRID - CANVAS_H) - state.camera.y) * 0.18;
+}
+
+function render(){
+  // Background
+  ctx.fillStyle = '#05060d';
+  ctx.fillRect(0,0,CANVAS_W,CANVAS_H);
+
+  if (state.scene === 'menu' || state.scene === 'settings' || state.scene === 'shop'){
+    // Draw subtle animated grid
+    drawMenuBackdrop();
+    return;
+  }
+
+  updateCamera();
+
+  if (state.mode === 'maze'){
+    renderMaze();
+  } else if (state.mode === 'puzzle'){
+    renderPuzzle();
+  } else {
+    // Open world
+    drawGrid();
+    drawMapBoundaries();
+    drawTerritories();
+    drawFoods();
+    drawPaintBoxes();
+  }
+
+  drawEnemies();
+  drawPlayer();
+  drawHUDOverlays();
+  drawMinimap();
+}
+
+function drawMenuBackdrop(){
+  const t = performance.now() * 0.0003;
+  ctx.strokeStyle = 'rgba(0,240,255,0.06)';
+  ctx.lineWidth = 1;
+  for (let i=0;i<20;i++){
+    ctx.beginPath();
+    for (let x=0;x<=CANVAS_W;x+=20){
+      const y = CANVAS_H/2 + Math.sin(x*0.01 + t + i*0.2) * 30 + i*16 - 160;
+      if (x===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+  }
+}
+
+function drawGrid(){
+  ctx.strokeStyle = 'rgba(0,240,255,0.07)';
+  ctx.lineWidth = 1;
+  const sx = Math.floor(state.camera.x / GRID) * GRID;
+  const sy = Math.floor(state.camera.y / GRID) * GRID;
+  for (let x = sx; x <= state.camera.x + CANVAS_W; x += GRID){
+    ctx.beginPath();
+    ctx.moveTo(x - state.camera.x, 0);
+    ctx.lineTo(x - state.camera.x, CANVAS_H);
+    ctx.stroke();
+  }
+  for (let y = sy; y <= state.camera.y + CANVAS_H; y += GRID){
+    ctx.beginPath();
+    ctx.moveTo(0, y - state.camera.y);
+    ctx.lineTo(CANVAS_W, y - state.camera.y);
+    ctx.stroke();
+  }
+}
+function drawMapBoundaries(){
+  // Soft warning gradient near world edges
+  const margin = 15 * GRID; // 15 cells (more visible on smaller map)
+  const wx = state.camera.x, wy = state.camera.y;
+  // World bounds in screen
+  const left = 0 - wx, right = MAP_SIZE*GRID - wx;
+  const top = 0 - wy, bottom = MAP_SIZE*GRID - wy;
+  // Vertical edges
+  if (wx < margin){
+    const g = ctx.createLinearGradient(0,0,margin-wx,0);
+    g.addColorStop(0,'rgba(255,40,80,0.3)');
+    g.addColorStop(1,'rgba(255,40,80,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, margin-wx, CANVAS_H);
+  }
+  if (CANVAS_W - right < margin){
+    const g = ctx.createLinearGradient(CANVAS_W - (CANVAS_W - (MAP_SIZE*GRID - wx - CANVAS_W)),0,CANVAS_W,0);
+    const edge = MAP_SIZE*GRID - wx;
+    g.addColorStop(0,'rgba(255,40,80,0)');
+    g.addColorStop(1,'rgba(255,40,80,0.3)');
+    ctx.fillStyle = g;
+    ctx.fillRect(edge, 0, CANVAS_W-edge, CANVAS_H);
+  }
+  if (wy < margin){
+    const g = ctx.createLinearGradient(0,0,0,margin-wy);
+    g.addColorStop(0,'rgba(255,40,80,0.3)');
+    g.addColorStop(1,'rgba(255,40,80,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0,0,CANVAS_W,margin-wy);
+  }
+  if (CANVAS_H - (MAP_SIZE*GRID - wy) < margin){
+    const edge = MAP_SIZE*GRID - wy;
+    const g = ctx.createLinearGradient(0,edge,0,CANVAS_H);
+    g.addColorStop(0,'rgba(255,40,80,0)');
+    g.addColorStop(1,'rgba(255,40,80,0.3)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, edge, CANVAS_W, CANVAS_H-edge);
+  }
+}
+function drawTerritories(){
+  if (state.mode !== 'paint') return;
+  const ts = GRID;
+  // Only draw cells in view
+  const minX = Math.max(0, Math.floor(state.camera.x/ts) - 1);
+  const minY = Math.max(0, Math.floor(state.camera.y/ts) - 1);
+  const maxX = Math.min(MAP_SIZE, Math.ceil((state.camera.x+CANVAS_W)/ts) + 1);
+  const maxY = Math.min(MAP_SIZE, Math.ceil((state.camera.y+CANVAS_H)/ts) + 1);
+  // Player territory
+  ctx.fillStyle = 'rgba(255,85,119,0.18)';
+  for (let y=minY;y<maxY;y++){
+    for (let x=minX;x<maxX;x++){
+      if (state.territory.has(x+','+y)){
+        ctx.fillRect(x*ts - state.camera.x, y*ts - state.camera.y, ts, ts);
+      }
+    }
+  }
+  // Enemy
+  ctx.fillStyle = 'rgba(74,163,255,0.18)';
+  for (let y=minY;y<maxY;y++){
+    for (let x=minX;x<maxX;x++){
+      if (state.enemyTerritory.has(x+','+y)){
+        ctx.fillRect(x*ts - state.camera.x, y*ts - state.camera.y, ts, ts);
+      }
+    }
+  }
+}
+function drawFoods(){
+  const ts = GRID;
+  for (const f of state.foods){
+    const px = f.x*ts - state.camera.x;
+    const py = f.y*ts - state.camera.y;
+    if (px < -ts || py < -ts || px > CANVAS_W || py > CANVAS_H) continue;
+    if (f.type === 'gold'){
+      // Glow
+      const g = ctx.createRadialGradient(px+ts/2, py+ts/2, 2, px+ts/2, py+ts/2, ts);
+      g.addColorStop(0,'rgba(255,209,102,0.7)');
+      g.addColorStop(1,'rgba(255,209,102,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(px-ts, py-ts, ts*3, ts*3);
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath();
+      ctx.arc(px+ts/2, py+ts/2, ts/2 - 2, 0, Math.PI*2);
+      ctx.fill();
+      ctx.fillStyle = '#fff7d6';
+      ctx.beginPath();
+      ctx.arc(px+ts/2-2, py+ts/2-2, 2, 0, Math.PI*2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = '#ff5577';
+      ctx.beginPath();
+      ctx.arc(px+ts/2, py+ts/2, ts/2 - 2, 0, Math.PI*2);
+      ctx.fill();
+      ctx.fillStyle = '#ffb0bd';
+      ctx.beginPath();
+      ctx.arc(px+ts/2-2, py+ts/2-2, 2, 0, Math.PI*2);
+      ctx.fill();
+    }
+  }
+}
+function drawPaintBoxes(){
+  for (const b of state.paintBoxes){
+    const px = b.x*GRID - state.camera.x;
+    const py = b.y*GRID - state.camera.y;
+    if (px < -GRID || py < -GRID || px > CANVAS_W || py > CANVAS_H) continue;
+    const g = ctx.createRadialGradient(px+GRID/2, py+GRID/2, 1, px+GRID/2, py+GRID/2, GRID*2);
+    g.addColorStop(0,'rgba(0,240,255,0.5)');
+    g.addColorStop(1,'rgba(0,240,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(px-GRID, py-GRID, GRID*3, GRID*3);
+    ctx.fillStyle = '#00f0ff';
+    ctx.fillRect(px+3, py+3, GRID-6, GRID-6);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 10px Orbitron';
+    ctx.textAlign = 'center';
+    ctx.fillText('+50', px+GRID/2, py+GRID/2+4);
+  }
+}
+function getSkinColor(snake){
+  if (snake.skin === 'fire') return '#ff6a3d';
+  if (snake.skin === 'ice') return '#7be3ff';
+  if (snake.skin === 'rainbow') return 'rainbow';
+  return snake.color || COLORS.red;
+}
+function getSkinGlow(snake){
+  if (snake.skin === 'fire') return '#ffaa00';
+  if (snake.skin === 'ice') return '#3da8ff';
+  if (snake.skin === 'rainbow') return '#ffffff';
+  return null;
+}
+function drawSnake(snake, isPlayer){
+  const ts = GRID;
+  for (let i=snake.snake.length-1; i>=0; i--){
+    const s = snake.snake[i];
+    const px = s.x*ts - state.camera.x;
+    const py = s.y*ts - state.camera.y;
+    if (px < -ts*2 || py < -ts*2 || px > CANVAS_W+ts || py > CANVAS_H+ts) continue;
+    let col = getSkinColor(snake);
+    if (col === 'rainbow'){
+      const hue = (state.frame*4 + i*15) % 360;
+      col = `hsl(${hue}, 90%, 60%)`;
+    }
+    if (i === 0){
+      // Head glow
+      const glow = getSkinGlow(snake);
+      if (glow){
+        const g = ctx.createRadialGradient(px+ts/2, py+ts/2, 1, px+ts/2, py+ts/2, ts*2);
+        g.addColorStop(0, glow + '99');
+        g.addColorStop(1, glow + '00');
+        ctx.fillStyle = g;
+        ctx.fillRect(px-ts, py-ts, ts*3, ts*3);
+      }
+      ctx.fillStyle = col;
+      roundRect(px+1, py+1, ts-2, ts-2, 5, true, false);
+      // Eyes
+      const dir = snake.dir;
+      ctx.fillStyle = '#fff';
+      const eyeSize = 3;
+      const e1 = eyePos(px, py, dir, 0);
+      const e2 = eyePos(px, py, dir, 1);
+      ctx.beginPath(); ctx.arc(e1.x, e1.y, eyeSize, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(e2.x, e2.y, eyeSize, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#000';
+      ctx.beginPath(); ctx.arc(e1.x, e1.y, 1.4, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(e2.x, e2.y, 1.4, 0, Math.PI*2); ctx.fill();
+      // Shield indicator
+      if (isPlayer && activeItems.shield){
+        ctx.strokeStyle = '#00f0ff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(px+ts/2, py+ts/2, ts*0.9, 0, Math.PI*2);
+        ctx.stroke();
+      }
+    } else {
+      // Body segment - gradient along length for visual appeal
+      const dim = Math.max(0.55, 1 - i/(snake.snake.length*2));
+      ctx.globalAlpha = 0.55 + 0.45*dim;
+      ctx.fillStyle = col;
+      roundRect(px+2, py+2, ts-4, ts-4, 4, true, false);
+      ctx.globalAlpha = 1;
+    }
+  }
+}
+function eyePos(px, py, dir, idx){
+  // two eyes offset perpendicular to direction
+  const off = idx === 0 ? -1 : 1;
+  const ex = px + 10 + (dir.x===0 ? off*5 : (dir.x>0 ? 5 : 0));
+  const ey = py + 10 + (dir.y===0 ? off*5 : (dir.y>0 ? 5 : 0));
+  return {x: ex, y: ey};
+}
+function drawPlayer(){
+  if (!state.player) return;
+  drawSnake(state.player, true);
+}
+function drawEnemies(){
+  for (const e of state.enemies){
+    if (!e.alive) continue;
+    drawSnake(e, false);
+  }
+}
+function roundRect(x, y, w, h, r, fill, stroke){
+  if (r > w/2) r = w/2;
+  if (r > h/2) r = h/2;
+  ctx.beginPath();
+  ctx.moveTo(x+r, y);
+  ctx.arcTo(x+w, y, x+w, y+h, r);
+  ctx.arcTo(x+w, y+h, x, y+h, r);
+  ctx.arcTo(x, y+h, x, y, r);
+  ctx.arcTo(x, y, x+w, y, r);
+  ctx.closePath();
+  if (fill) ctx.fill();
+  if (stroke) ctx.stroke();
+}
+
+function renderMaze(){
+  const ts = GRID;
+  // Fill background
+  ctx.fillStyle = '#0a0c18';
+  ctx.fillRect(0,0,CANVAS_W,CANVAS_H);
+  // Center maze
+  const offsetX = (CANVAS_W - MAZE_W*ts)/2;
+  const offsetY = (CANVAS_H - MAZE_H*ts)/2;
+  // Save camera offset
+  state.camera.x = -offsetX;
+  state.camera.y = -offsetY;
+  // Walls
+  for (let y=0;y<MAZE_H;y++){
+    for (let x=0;x<MAZE_W;x++){
+      if (state.maze[y][x] === 1){
+        const g = ctx.createLinearGradient(offsetX+x*ts, offsetY+y*ts, offsetX+x*ts+ts, offsetY+y*ts+ts);
+        g.addColorStop(0, '#3a2f6e');
+        g.addColorStop(1, '#251c4a');
+        ctx.fillStyle = g;
+        ctx.fillRect(offsetX+x*ts, offsetY+y*ts, ts, ts);
+        ctx.strokeStyle = 'rgba(0,240,255,0.2)';
+        ctx.strokeRect(offsetX+x*ts, offsetY+y*ts, ts, ts);
+      }
+    }
+  }
+  // Exit
+  const ex = offsetX + state.mazeExit.x*ts;
+  const ey = offsetY + state.mazeExit.y*ts;
+  const g2 = ctx.createRadialGradient(ex+ts/2, ey+ts/2, 1, ex+ts/2, ey+ts/2, ts*3);
+  g2.addColorStop(0,'rgba(92,255,155,0.8)');
+  g2.addColorStop(1,'rgba(92,255,155,0)');
+  ctx.fillStyle = g2;
+  ctx.fillRect(ex-ts, ey-ts, ts*3, ts*3);
+  ctx.fillStyle = '#5cff9b';
+  ctx.fillRect(ex+2, ey+2, ts-4, ts-4);
+  ctx.fillStyle = '#001018';
+  ctx.font = 'bold 9px Orbitron';
+  ctx.textAlign = 'center';
+  ctx.fillText('EXIT', ex+ts/2, ey+ts/2+3);
+  // Food
+  for (const f of state.foods){
+    if (f.x >= MAZE_W || f.y >= MAZE_H) continue;
+    const px = offsetX + f.x*ts, py = offsetY + f.y*ts;
+    ctx.fillStyle = f.type==='gold' ? '#ffd166' : '#ff5577';
+    ctx.beginPath();
+    ctx.arc(px+ts/2, py+ts/2, ts/2-3, 0, Math.PI*2);
+    ctx.fill();
+  }
+  // Player (in maze coords)
+  const ph = state.player.snake[0];
+  const headPx = offsetX + ph.x*ts;
+  const headPy = offsetY + ph.y*ts;
+  state.camera.x = -offsetX;
+  state.camera.y = -offsetY;
+  // Draw player manually in maze space
+  for (let i=state.player.snake.length-1;i>=0;i--){
+    const s = state.player.snake[i];
+    const px = offsetX + s.x*ts, py = offsetY + s.y*ts;
+    let col = getSkinColor(state.player);
+    if (col === 'rainbow'){ col = `hsl(${(state.frame*4+i*15)%360}, 90%, 60%)`; }
+    ctx.fillStyle = col;
+    if (i===0){
+      roundRect(px+1,py+1,ts-2,ts-2,5,true,false);
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(px+13,py+8,2.5,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(px+13,py+13,2.5,0,Math.PI*2); ctx.fill();
+    } else {
+      roundRect(px+2,py+2,ts-4,ts-4,4,true,false);
+    }
+  }
+}
+
+function renderPuzzle(){
+  const ts = GRID;
+  ctx.fillStyle = '#0a0c18';
+  ctx.fillRect(0,0,CANVAS_W,CANVAS_H);
+  const offsetX = (CANVAS_W - PUZZLE_W*ts)/2;
+  const offsetY = (CANVAS_H - PUZZLE_H*ts)/2;
+  state.camera.x = -offsetX; state.camera.y = -offsetY;
+  const p = state.puzzle;
+  // Floor
+  ctx.fillStyle = '#101a2e';
+  ctx.fillRect(offsetX, offsetY, PUZZLE_W*ts, PUZZLE_H*ts);
+  // Grid
+  ctx.strokeStyle = 'rgba(0,240,255,0.06)';
+  for (let x=0;x<=PUZZLE_W;x++){
+    ctx.beginPath(); ctx.moveTo(offsetX+x*ts, offsetY); ctx.lineTo(offsetX+x*ts, offsetY+PUZZLE_H*ts); ctx.stroke();
+  }
+  for (let y=0;y<=PUZZLE_H;y++){
+    ctx.beginPath(); ctx.moveTo(offsetX, offsetY+y*ts); ctx.lineTo(offsetX+PUZZLE_W*ts, offsetY+y*ts); ctx.stroke();
+  }
+  // Walls
+  for (let y=0;y<PUZZLE_H;y++){
+    for (let x=0;x<PUZZLE_W;x++){
+      if (p.walls[y][x]){
+        const g = ctx.createLinearGradient(offsetX+x*ts, offsetY+y*ts, offsetX+x*ts+ts, offsetY+y*ts+ts);
+        g.addColorStop(0,'#4a3a8e');
+        g.addColorStop(1,'#2a1f5a');
+        ctx.fillStyle = g;
+        ctx.fillRect(offsetX+x*ts, offsetY+y*ts, ts, ts);
+      }
+    }
+  }
+  // Traps
+  for (const t of p.traps){
+    const px = offsetX+t.x*ts, py = offsetY+t.y*ts;
+    if (state.showTraps){
+      ctx.fillStyle = 'rgba(255,40,80,0.7)';
+      ctx.fillRect(px, py, ts, ts);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 14px Orbitron';
+      ctx.textAlign = 'center';
+      ctx.fillText('⚠', px+ts/2, py+ts/2+5);
+    } else {
+      // Hidden trap: subtle ripple
+      const r = (performance.now()*0.002 + t.x + t.y) % 1;
+      ctx.strokeStyle = `rgba(255,40,80,${0.15 + r*0.1})`;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(px+1, py+1, ts-2, ts-2);
+    }
+  }
+  // Switches
+  for (const sw of p.switches){
+    const px = offsetX+sw.x*ts, py = offsetY+sw.y*ts;
+    ctx.fillStyle = sw.active ? '#00f0ff' : '#9b59b6';
+    roundRect(px+2,py+2,ts-4,ts-4,4,true,false);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 11px Orbitron';
+    ctx.textAlign = 'center';
+    ctx.fillText(sw.active ? 'ON' : 'OFF', px+ts/2, py+ts/2+4);
+  }
+  // Doors
+  for (const d of p.doors){
+    const px = offsetX+d.x*ts, py = offsetY+d.y*ts;
+    if (d.locked){
+      ctx.fillStyle = '#ff5577';
+      ctx.fillRect(px, py, ts, ts);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 12px Orbitron';
+      ctx.fillText('🔒', px+ts/2, py+ts/2+4);
+    }
+  }
+  // Keys
+  for (const k of p.keys){
+    const px = offsetX+k.x*ts, py = offsetY+k.y*ts;
+    ctx.fillStyle = '#ffd166';
+    ctx.beginPath();
+    ctx.arc(px+ts/2, py+ts/2, ts/2-3, 0, Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle = '#000';
+    ctx.font = 'bold 11px Orbitron';
+    ctx.textAlign = 'center';
+    ctx.fillText('K', px+ts/2, py+ts/2+4);
+  }
+  // Exit
+  const ex = offsetX + p.exit.x*ts, ey = offsetY + p.exit.y*ts;
+  const g = ctx.createRadialGradient(ex+ts/2, ey+ts/2, 1, ex+ts/2, ey+ts/2, ts*3);
+  g.addColorStop(0,'rgba(92,255,155,0.7)');
+  g.addColorStop(1,'rgba(92,255,155,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(ex-ts, ey-ts, ts*3, ts*3);
+  ctx.fillStyle = state.hasKey ? '#5cff9b' : '#3a4a3a';
+  roundRect(ex+2,ey+2,ts-4,ts-4,5,true,false);
+  ctx.fillStyle = '#000';
+  ctx.font = 'bold 9px Orbitron';
+  ctx.textAlign = 'center';
+  ctx.fillText(state.hasKey ? 'EXIT' : 'LOCK', ex+ts/2, ey+ts/2+3);
+  // Player
+  for (let i=state.player.snake.length-1;i>=0;i--){
+    const s = state.player.snake[i];
+    const px = offsetX+s.x*ts, py = offsetY+s.y*ts;
+    let col = getSkinColor(state.player);
+    if (col === 'rainbow'){ col = `hsl(${(state.frame*4+i*15)%360}, 90%, 60%)`; }
+    ctx.fillStyle = col;
+    if (i===0){
+      roundRect(px+1,py+1,ts-2,ts-2,5,true,false);
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(px+13,py+8,2.5,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(px+13,py+13,2.5,0,Math.PI*2); ctx.fill();
+    } else {
+      roundRect(px+2,py+2,ts-4,ts-4,4,true,false);
+    }
+  }
+  // HP indicator
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 14px Orbitron';
+  ctx.textAlign = 'left';
+  ctx.fillText(`HP: ${state.player.hp}/${state.player.maxHp}`, offsetX+8, offsetY+PUZZLE_H*ts+24);
+  ctx.fillText(`KEY: ${state.hasKey?'YES':'NO'}`, offsetX+8, offsetY+PUZZLE_H*ts+42);
+}
+
+function drawHUDOverlays(){
+  if (state.mode === 'battle'){
+    ctx.fillStyle = '#ffd166';
+    ctx.font = 'bold 22px Orbitron';
+    ctx.textAlign = 'center';
+    ctx.fillText('⏱ ' + Math.max(0, state.matchTime).toFixed(1), CANVAS_W/2, 40);
+  }
+  if (state.mode === 'puzzle' && state.paused){
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillRect(0,0,CANVAS_W,CANVAS_H);
+    ctx.fillStyle = '#00f0ff';
+    ctx.font = 'bold 48px Orbitron';
+    ctx.textAlign = 'center';
+    ctx.fillText('PAUSED', CANVAS_W/2, CANVAS_H/2);
+    ctx.fillStyle = '#fff';
+    ctx.font = '16px Rajdhani';
+    ctx.fillText('按 Space 继续', CANVAS_W/2, CANVAS_H/2 + 40);
+  }
+}
+
+function drawMinimap(){
+  mctx.fillStyle = 'rgba(0,0,0,0.85)';
+  mctx.fillRect(0,0,150,110);
+  mctx.strokeStyle = 'rgba(0,240,255,0.4)';
+  mctx.lineWidth = 1;
+  mctx.strokeRect(0,0,150,110);
+  // Scale 20000x20000 -> 150x110
+  const sx = 150 / (MAP_SIZE*GRID);
+  const sy = 110 / (MAP_SIZE*GRID);
+  if (state.player){
+    const h = state.player.snake[0];
+    mctx.fillStyle = '#ff5577';
+    mctx.fillRect(h.x*GRID*sx-1, h.y*GRID*sy-1, 3, 3);
+  }
+  for (const e of state.enemies){
+    if (!e.alive) continue;
+    const h = e.snake[0];
+    mctx.fillStyle = '#4aa3ff';
+    mctx.fillRect(h.x*GRID*sx-1, h.y*GRID*sy-1, 3, 3);
+  }
+  // Viewport
+  mctx.strokeStyle = 'rgba(255,255,255,0.4)';
+  mctx.lineWidth = 1;
+  mctx.strokeRect(state.camera.x*sx, state.camera.y*sy, CANVAS_W*sx, CANVAS_H*sy);
+}
+
+/* ============================================================
+ * EXIT
+ * ============================================================ */
+function exitGame(){
+  showToast('游戏已退出 · 再见！', 2400);
+  setTimeout(()=>{
+    if (window.close) window.close();
+    // Most browsers block close. Show a message.
+    document.body.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100vh;font-family:Orbitron,sans-serif;color:#e7ecff;background:#07080f;font-size:24px;letter-spacing:4px;">GAME CLOSED · 感谢游玩</div>';
+  }, 800);
+}
+
+/* ============================================================
+ * BOOT
+ * ============================================================ */
+init();
+</script>
+</body>
+</html>

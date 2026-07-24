@@ -1,0 +1,65 @@
+pygame 2.6.1
+==================================================
+
+[TEST 1] Main menu
+  menu buttons: ['start', 'settings', 'shop', 'quit']
+  start at: <rect(270, 240, 260, 58)>
+  click start -> state=serving, balls=1, bricks=36
+  PASS
+
+[TEST 2] Serve ball
+  ball launched, state=playing
+  PASS
+
+[TEST 3] Brick collision & score
+  initial score: 0, after 10 frames: 70, bricks: 34
+  PASS
+
+[TEST 4] Screen shake
+  shake_amount after add_shake(10): 10
+  PASS
+
+[TEST 5] Difficulty change
+  easy bricks: 36, hard bricks: 91
+  PASS
+
+[TEST 6] Fail and restart (full flow)
+  state after all balls fall: lose
+  draw_game returned keys: ['menu_btn', 'retry', 'menu', 'full_retry']
+  after click retry: state=serving, balls=36
+  PASS
+
+[TEST 7] Full-screen click restart
+  state: lose
+  after click (100,100): state=serving
+  PASS
+
+[TEST 8] Shop purchase
+  shop tabs: 3, cards: 5
+  bought red ball: coins 313 -> 213
+  PASS
+
+[TEST 9] Prop purchase
+  bought extra_life: count 0 -> 1
+  PASS
+
+[TEST 10] Settings
+  settings elements: ['back', 'slider', 'test_btn', 'vib', 'diff', 'reset']
+  difficulty after click: 3
+  PASS
+
+[TEST 11] Shop click via real main-loop format (bug fix)
+  ui['shop'] type: dict
+  clicking paddle skin tab at (400, 110)
+  shop_tab after click: 1
+  PASS paddle tab
+  equip default paddle: default -> default
+  PASS paddle card
+  buy wide_paddle: 0 -> 1
+  PASS prop card
+
+[SAVING SCREENSHOTS]
+  saved 6 screenshots
+
+==================================================
+=== ALL 10 TESTS PASSED ===

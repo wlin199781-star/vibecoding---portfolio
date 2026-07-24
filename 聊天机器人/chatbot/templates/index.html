@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 聊天助手</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="app">
+        <header class="header">
+            <div class="header-left">
+                <h1>🤖 时之行者 · AI 聊天</h1>
+                <span id="model-tag" class="tag">glm-4-flash</span>
+                <span id="turn-counter" class="tag turn-counter" title="对话轮数（1 轮 = 1 次提问 + 1 次回复）">第 0 / 10 轮</span>
+            </div>
+            <div class="header-actions">
+                <span id="key-status" class="key-status key-ok" title="正在检查配置...">● 检查中</span>
+                <button id="settings" class="btn btn-ghost" type="button" title="高级设置（覆盖 .env）">⚙️ 设置</button>
+                <button id="clear" class="btn btn-ghost" type="button" title="清空当前对话">清空对话</button>
+            </div>
+        </header>
+
+        <main id="messages" class="messages" aria-live="polite">
+            <div class="bubble assistant">
+                <div class="bubble-content">你好，旅人。我是从 2387 年来的「时之行者」—— 一次跃迁事故把我送到了你们这个时代。很高兴遇到你，有什么想聊的吗？</div>
+            </div>
+        </main>
+
+        <footer class="composer">
+            <textarea
+                id="input"
+                class="input"
+                placeholder="输入消息，Enter 发送，Shift + Enter 换行"
+                rows="1"
+            ></textarea>
+            <button id="send" class="btn btn-primary" type="button">发送</button>
+            <button id="stop" class="btn btn-danger hidden" type="button">停止</button>
+        </footer>
+    </div>
+
+    <!-- ===== 设置模态框 ===== -->
+    <div id="settings-modal" class="modal hidden" role="dialog" aria-labelledby="settings-title" aria-modal="true">
+        <div class="modal-backdrop" data-close></div>
+        <div class="modal-panel">
+            <div class="modal-header">
+                <h2 id="settings-title">⚙️ 设置</h2>
+                <button class="modal-close" data-close type="button" aria-label="关闭">×</button>
+            </div>
+
+            <form id="settings-form" class="modal-body">
+                <div class="form-group">
+                    <label for="api-key">
+                        智谱 API Key <span class="required">*</span>
+                        <a href="https://bigmodel.cn/usercenter/apikeys" target="_blank" rel="noopener" class="hint-link">如何获取？</a>
+                    </label>
+                    <div class="input-row">
+                        <input
+                            id="api-key"
+                            name="api_key"
+                            type="password"
+                            class="text-input"
+                            placeholder="形如 1234567890.abcdefghijklmnop"
+                            autocomplete="off"
+                            required
+                        />
+                        <button type="button" id="toggle-key" class="btn-mini" tabindex="-1">👁</button>
+                    </div>
+                    <p class="hint">仅保存在你的浏览器 localStorage，不会上传到任何服务器（除了智谱 API）。</p>
+                </div>
+
+                <div class="form-group">
+                    <label for="base-url">API Base URL</label>
+                    <input
+                        id="base-url"
+                        name="base_url"
+                        type="text"
+                        class="text-input"
+                        placeholder="https://open.bigmodel.cn/api/paas/v4/"
+                    />
+                    <p class="hint">默认即可；想用其他兼容服务时改这里（如 DeepSeek / 月之暗面）。</p>
+                </div>
+
+                <div class="form-group">
+                    <label for="model">模型</label>
+                    <select id="model" name="model" class="text-input">
+                        <option value="glm-4-flash">glm-4-flash (免费，速度快)</option>
+                        <option value="glm-4-air">glm-4-air (轻量付费)</option>
+                        <option value="glm-4-airx">glm-4-airx (高速版)</option>
+                        <option value="glm-4-plus">glm-4-plus (旗舰)</option>
+                        <option value="glm-4-long">glm-4-long (1M 长文本)</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="system-prompt">系统提示（可选）</label>
+                    <textarea
+                        id="system-prompt"
+                        name="system"
+                        class="text-input"
+                        rows="3"
+                        placeholder="留空则使用默认：你是一个友好、简洁的中文 AI 助手..."
+                    ></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="max-tokens">单次回复最大 Token</label>
+                    <input
+                        id="max-tokens"
+                        name="max_tokens"
+                        type="number"
+                        class="text-input"
+                        value="1024"
+                        min="64"
+                        max="8192"
+                    />
+                </div>
+            </form>
+
+            <div class="modal-footer">
+                <button id="reset-data" type="button" class="btn btn-ghost btn-danger-text">清空全部本地数据</button>
+                <div class="footer-right">
+                    <button data-close type="button" class="btn btn-ghost">取消</button>
+                    <button id="save-settings" type="button" class="btn btn-primary">保存</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='chat.js') }}"></script>
+</body>
+</html>

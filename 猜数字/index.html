@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>猜数字游戏</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            max-width: 450px;
+            width: 100%;
+            text-align: center;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2rem;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 0.95rem;
+        }
+
+        .game-info {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 30px;
+            padding: 15px 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+
+        .info-item {
+            text-align: center;
+        }
+
+        .info-label {
+            color: #888;
+            font-size: 0.8rem;
+            margin-bottom: 5px;
+        }
+
+        .info-value {
+            color: #333;
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+
+        .guess-input {
+            width: 100%;
+            padding: 15px 20px;
+            font-size: 1.2rem;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            text-align: center;
+            outline: none;
+            transition: border-color 0.3s;
+            margin-bottom: 20px;
+        }
+
+        .guess-input:focus {
+            border-color: #667eea;
+        }
+
+        .guess-input.error {
+            border-color: #e74c3c;
+            animation: shake 0.5s;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+
+        .submit-btn {
+            width: 100%;
+            padding: 15px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: white;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .submit-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .submit-btn:active {
+            transform: translateY(0);
+        }
+
+        .mode-btn {
+            width: 100%;
+            padding: 20px;
+            font-size: 1.3rem;
+            font-weight: bold;
+            color: white;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin-bottom: 15px;
+        }
+
+        .mode-btn.single-player {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .mode-btn.multi-player {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+
+        .mode-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.25);
+        }
+
+        .mode-btn:active {
+            transform: translateY(0);
+        }
+
+        .message {
+            margin-top: 25px;
+            padding: 15px 20px;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 500;
+            opacity: 0;
+            transform: translateY(-10px);
+            transition: all 0.3s ease;
+        }
+
+        .message.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .message.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .message.warning {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeeba;
+        }
+
+        .message.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .message.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+
+        .round-complete {
+            margin-top: 20px;
+            padding: 20px;
+            background: #e8f5e9;
+            border-radius: 10px;
+            display: none;
+        }
+
+        .round-complete.show {
+            display: block;
+        }
+
+        .next-round-btn {
+            margin-top: 15px;
+            padding: 12px 30px;
+            font-size: 1rem;
+            font-weight: bold;
+            color: white;
+            background: #4caf50;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .next-round-btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .game-over {
+            margin-top: 20px;
+            padding: 30px;
+            background: #fff3e0;
+            border-radius: 10px;
+            display: none;
+        }
+
+        .game-over.show {
+            display: block;
+        }
+
+        .game-over h2 {
+            margin-bottom: 15px;
+            font-size: 1.5rem;
+        }
+
+        .restart-btn {
+            margin-top: 20px;
+            padding: 12px 40px;
+            font-size: 1rem;
+            font-weight: bold;
+            color: white;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .restart-btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .guesses-history {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            display: none;
+        }
+
+        .guesses-history.show {
+            display: block;
+        }
+
+        .guesses-title {
+            font-size: 0.9rem;
+            color: #666;
+            margin-bottom: 10px;
+        }
+
+        .guesses-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .guess-tag {
+            padding: 5px 12px;
+            background: #e9ecef;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            color: #495057;
+        }
+
+        .guess-tag.high {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .guess-tag.low {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+
+        .guess-tag.correct {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .back-btn {
+            margin-top: 15px;
+            padding: 10px 25px;
+            font-size: 0.9rem;
+            color: #666;
+            background: #f0f0f0;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .back-btn:hover {
+            background: #e0e0e0;
+        }
+
+        .player-turn {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: #333;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div id="modeSelection">
+            <h1>🔢 猜数字游戏</h1>
+            <p class="subtitle">选择游戏模式</p>
+            <button class="mode-btn single-player" id="singlePlayerBtn">👤 单人模式</button>
+            <button class="mode-btn multi-player" id="multiPlayerBtn">👥 多人模式</button>
+        </div>
+
+        <div id="singlePlayerGame" style="display: none;">
+            <h1>🔢 单人模式</h1>
+            <p class="subtitle">电脑随机想一个 1~200 的数字，你有 10 次机会，共 3 轮</p>
+            
+            <div class="game-info">
+                <div class="info-item">
+                    <div class="info-label">当前轮次</div>
+                    <div class="info-value" id="currentRound">1/3</div>
+                </div>
+                <div class="info-item">
+                    <div class="info-label">剩余机会</div>
+                    <div class="info-value" id="remainingChances">10</div>
+                </div>
+            </div>
+
+            <input type="number" id="singleGuessInput" class="guess-input" placeholder="输入你的猜测（1-200）" min="1" max="200">
+            <button class="submit-btn" id="singleSubmitBtn">提交猜测</button>
+
+            <div class="message" id="singleMessage"></div>
+
+            <div class="guesses-history" id="singleGuessesHistory">
+                <div class="guesses-title">猜测历史</div>
+                <div class="guesses-list" id="singleGuessesList"></div>
+            </div>
+
+            <div class="round-complete" id="singleRoundComplete">
+                <p>🎉 恭喜！你猜对了！</p>
+                <p>正确答案是：<strong id="singleCorrectAnswer"></strong></p>
+                <p>你用了 <strong id="singleUsedChances"></strong> 次猜对</p>
+                <button class="next-round-btn" id="singleNextRoundBtn">下一轮</button>
+            </div>
+
+            <div class="game-over" id="singleGameOver">
+                <h2 id="singleGameResult">游戏结束</h2>
+                <p id="singleFinalMessage"></p>
+                <button class="restart-btn" id="singleRestartBtn">重新开始</button>
+                <button class="back-btn" id="singleBackBtn">返回模式选择</button>
+            </div>
+        </div>
+
+        <div id="multiPlayerGame" style="display: none;">
+            <div id="multiPlayerSetNumber">
+                <h1>👥 多人模式</h1>
+                <div class="player-turn">🎯 玩家一：设置数字</div>
+                <p class="subtitle">请玩家一输入一个 1~200 的数字，玩家二将看不到这个数字</p>
+                <input type="password" id="setNumberInput" class="guess-input" placeholder="输入要猜的数字（1-200）" min="1" max="200">
+                <button class="submit-btn" id="setNumberBtn">确认设置</button>
+                <div class="message" id="multiSetMessage"></div>
+                <button class="back-btn" id="multiBackBtn">返回模式选择</button>
+            </div>
+
+            <div id="multiPlayerGuess" style="display: none;">
+                <h1>👥 多人模式</h1>
+                <div class="player-turn">🔍 玩家二：开始猜数</div>
+                <p class="subtitle">玩家一已设置好数字，玩家二有 10 次机会猜测</p>
+                
+                <div class="game-info">
+                    <div class="info-item">
+                        <div class="info-label">剩余机会</div>
+                        <div class="info-value" id="multiRemainingChances">10</div>
+                    </div>
+                </div>
+
+                <input type="number" id="multiGuessInput" class="guess-input" placeholder="输入你的猜测（1-200）" min="1" max="200">
+                <button class="submit-btn" id="multiSubmitBtn">提交猜测</button>
+
+                <div class="message" id="multiGuessMessage"></div>
+
+                <div class="guesses-history" id="multiGuessesHistory">
+                    <div class="guesses-title">猜测历史</div>
+                    <div class="guesses-list" id="multiGuessesList"></div>
+                </div>
+
+                <div class="game-over" id="multiGameOver">
+                    <h2 id="multiGameResult">游戏结束</h2>
+                    <p id="multiFinalMessage"></p>
+                    <button class="restart-btn" id="multiRestartBtn">重新开始</button>
+                    <button class="back-btn" id="multiBackBtn2">返回模式选择</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const modeSelection = document.getElementById('modeSelection');
+        const singlePlayerGame = document.getElementById('singlePlayerGame');
+        const multiPlayerGame = document.getElementById('multiPlayerGame');
+        const multiPlayerSetNumber = document.getElementById('multiPlayerSetNumber');
+        const multiPlayerGuess = document.getElementById('multiPlayerGuess');
+
+        const singlePlayerBtn = document.getElementById('singlePlayerBtn');
+        const multiPlayerBtn = document.getElementById('multiPlayerBtn');
+
+        const minNumber = 1;
+        const maxNumber = 200;
+        const maxChances = 10;
+        const maxRounds = 3;
+
+        singlePlayerBtn.addEventListener('click', startSinglePlayer);
+        multiPlayerBtn.addEventListener('click', startMultiPlayer);
+
+        function startSinglePlayer() {
+            modeSelection.style.display = 'none';
+            singlePlayerGame.style.display = 'block';
+            initSinglePlayer();
+        }
+
+        function startMultiPlayer() {
+            modeSelection.style.display = 'none';
+            multiPlayerGame.style.display = 'block';
+            multiPlayerSetNumber.style.display = 'block';
+            multiPlayerGuess.style.display = 'none';
+            resetMultiPlayer();
+        }
+
+        function goBackToModeSelection() {
+            singlePlayerGame.style.display = 'none';
+            multiPlayerGame.style.display = 'none';
+            modeSelection.style.display = 'block';
+        }
+
+        let singleSecretNumber;
+        let singleCurrentRound = 1;
+        let singleRemainingChances = 10;
+
+        const singleGuessInput = document.getElementById('singleGuessInput');
+        const singleSubmitBtn = document.getElementById('singleSubmitBtn');
+        const singleMessage = document.getElementById('singleMessage');
+        const singleCurrentRoundEl = document.getElementById('currentRound');
+        const singleRemainingChancesEl = document.getElementById('remainingChances');
+        const singleGuessesHistory = document.getElementById('singleGuessesHistory');
+        const singleGuessesList = document.getElementById('singleGuessesList');
+        const singleRoundComplete = document.getElementById('singleRoundComplete');
+        const singleCorrectAnswer = document.getElementById('singleCorrectAnswer');
+        const singleUsedChances = document.getElementById('singleUsedChances');
+        const singleNextRoundBtn = document.getElementById('singleNextRoundBtn');
+        const singleGameOver = document.getElementById('singleGameOver');
+        const singleGameResult = document.getElementById('singleGameResult');
+        const singleFinalMessage = document.getElementById('singleFinalMessage');
+        const singleRestartBtn = document.getElementById('singleRestartBtn');
+        const singleBackBtn = document.getElementById('singleBackBtn');
+
+        function initSinglePlayer() {
+            singleCurrentRound = 1;
+            singleRemainingChances = maxChances;
+            singleCurrentRoundEl.textContent = `${singleCurrentRound}/${maxRounds}`;
+            singleRemainingChancesEl.textContent = singleRemainingChances;
+            singleGuessInput.value = '';
+            singleGuessInput.disabled = false;
+            singleSubmitBtn.disabled = false;
+            singleGuessesList.innerHTML = '';
+            singleGuessesHistory.classList.remove('show');
+            singleRoundComplete.classList.remove('show');
+            singleGameOver.classList.remove('show');
+            singleMessage.classList.remove('show');
+            generateSingleSecretNumber();
+        }
+
+        function generateSingleSecretNumber() {
+            singleSecretNumber = Math.floor(Math.random() * (maxNumber - minNumber + 1)) + minNumber;
+        }
+
+        function showSingleMessage(text, type) {
+            singleMessage.textContent = text;
+            singleMessage.className = `message ${type} show`;
+            setTimeout(() => {
+                singleMessage.classList.remove('show');
+            }, 3000);
+        }
+
+        function addSingleGuessToHistory(guess, status) {
+            const tag = document.createElement('span');
+            tag.className = `guess-tag ${status}`;
+            tag.textContent = guess;
+            singleGuessesList.appendChild(tag);
+            singleGuessesHistory.classList.add('show');
+        }
+
+        function resetSingleRound() {
+            singleRemainingChances = maxChances;
+            singleRemainingChancesEl.textContent = singleRemainingChances;
+            singleGuessInput.value = '';
+            singleGuessInput.disabled = false;
+            singleSubmitBtn.disabled = false;
+            singleGuessesList.innerHTML = '';
+            singleGuessesHistory.classList.remove('show');
+            singleRoundComplete.classList.remove('show');
+            singleGameOver.classList.remove('show');
+            singleMessage.classList.remove('show');
+            generateSingleSecretNumber();
+        }
+
+        function checkSingleGuess() {
+            const guess = parseInt(singleGuessInput.value);
+
+            if (isNaN(guess)) {
+                showSingleMessage('请输入有效的数字！', 'error');
+                singleGuessInput.classList.add('error');
+                setTimeout(() => singleGuessInput.classList.remove('error'), 500);
+                return;
+            }
+
+            if (guess < minNumber || guess > maxNumber) {
+                showSingleMessage(`请输入 ${minNumber}~${maxNumber} 之间的数字！`, 'error');
+                singleGuessInput.classList.add('error');
+                setTimeout(() => singleGuessInput.classList.remove('error'), 500);
+                return;
+            }
+
+            singleRemainingChances--;
+            singleRemainingChancesEl.textContent = singleRemainingChances;
+
+            if (guess === singleSecretNumber) {
+                addSingleGuessToHistory(guess, 'correct');
+                singleCorrectAnswer.textContent = singleSecretNumber;
+                singleUsedChances.textContent = maxChances - singleRemainingChances;
+                singleRoundComplete.classList.add('show');
+                singleGuessInput.disabled = true;
+                singleSubmitBtn.disabled = true;
+                showSingleMessage('🎉 太棒了！你猜对了！', 'success');
+                
+                if (singleCurrentRound === maxRounds) {
+                    setTimeout(() => {
+                        singleRoundComplete.classList.remove('show');
+                        singleGameResult.textContent = '🏆 恭喜通关！';
+                        singleFinalMessage.textContent = '你成功完成了所有3轮游戏！';
+                        singleGameOver.classList.add('show');
+                    }, 2000);
+                }
+            } else if (singleRemainingChances === 0) {
+                addSingleGuessToHistory(guess, guess > singleSecretNumber ? 'high' : 'low');
+                singleGameResult.textContent = '😢 游戏结束';
+                singleFinalMessage.textContent = `很遗憾，你输了！正确答案是 ${singleSecretNumber}。第 ${singleCurrentRound} 轮失败。`;
+                singleGameOver.classList.add('show');
+                singleGuessInput.disabled = true;
+                singleSubmitBtn.disabled = true;
+                showSingleMessage('💔 机会用完了！游戏结束！', 'error');
+            } else if (guess > singleSecretNumber) {
+                addSingleGuessToHistory(guess, 'high');
+                showSingleMessage('太大了！再试试更小的数字。', 'warning');
+            } else {
+                addSingleGuessToHistory(guess, 'low');
+                showSingleMessage('太小了！再试试更大的数字。', 'warning');
+            }
+
+            singleGuessInput.value = '';
+            singleGuessInput.focus();
+        }
+
+        function singleNextRound() {
+            singleCurrentRound++;
+            singleCurrentRoundEl.textContent = `${singleCurrentRound}/${maxRounds}`;
+            resetSingleRound();
+            showSingleMessage(`第 ${singleCurrentRound} 轮开始！`, 'info');
+        }
+
+        function singleRestartGame() {
+            initSinglePlayer();
+            showSingleMessage('游戏重新开始！', 'info');
+        }
+
+        singleSubmitBtn.addEventListener('click', checkSingleGuess);
+        singleGuessInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') checkSingleGuess();
+        });
+        singleNextRoundBtn.addEventListener('click', singleNextRound);
+        singleRestartBtn.addEventListener('click', singleRestartGame);
+        singleBackBtn.addEventListener('click', goBackToModeSelection);
+
+        let multiSecretNumber;
+        let multiRemainingChances = 10;
+
+        const setNumberInput = document.getElementById('setNumberInput');
+        const setNumberBtn = document.getElementById('setNumberBtn');
+        const multiSetMessage = document.getElementById('multiSetMessage');
+        const multiBackBtn = document.getElementById('multiBackBtn');
+        
+        const multiGuessInput = document.getElementById('multiGuessInput');
+        const multiSubmitBtn = document.getElementById('multiSubmitBtn');
+        const multiGuessMessage = document.getElementById('multiGuessMessage');
+        const multiRemainingChancesEl = document.getElementById('multiRemainingChances');
+        const multiGuessesHistory = document.getElementById('multiGuessesHistory');
+        const multiGuessesList = document.getElementById('multiGuessesList');
+        const multiGameOver = document.getElementById('multiGameOver');
+        const multiGameResult = document.getElementById('multiGameResult');
+        const multiFinalMessage = document.getElementById('multiFinalMessage');
+        const multiRestartBtn = document.getElementById('multiRestartBtn');
+        const multiBackBtn2 = document.getElementById('multiBackBtn2');
+
+        function resetMultiPlayer() {
+            setNumberInput.value = '';
+            setNumberBtn.disabled = false;
+            multiSetMessage.classList.remove('show');
+        }
+
+        function showMultiSetMessage(text, type) {
+            multiSetMessage.textContent = text;
+            multiSetMessage.className = `message ${type} show`;
+            setTimeout(() => {
+                multiSetMessage.classList.remove('show');
+            }, 3000);
+        }
+
+        function showMultiGuessMessage(text, type) {
+            multiGuessMessage.textContent = text;
+            multiGuessMessage.className = `message ${type} show`;
+            setTimeout(() => {
+                multiGuessMessage.classList.remove('show');
+            }, 3000);
+        }
+
+        function addMultiGuessToHistory(guess, status) {
+            const tag = document.createElement('span');
+            tag.className = `guess-tag ${status}`;
+            tag.textContent = guess;
+            multiGuessesList.appendChild(tag);
+            multiGuessesHistory.classList.add('show');
+        }
+
+        function setSecretNumber() {
+            const number = parseInt(setNumberInput.value);
+
+            if (isNaN(number)) {
+                showMultiSetMessage('请输入有效的数字！', 'error');
+                setNumberInput.classList.add('error');
+                setTimeout(() => setNumberInput.classList.remove('error'), 500);
+                return;
+            }
+
+            if (number < minNumber || number > maxNumber) {
+                showMultiSetMessage(`请输入 ${minNumber}~${maxNumber} 之间的数字！`, 'error');
+                setNumberInput.classList.add('error');
+                setTimeout(() => setNumberInput.classList.remove('error'), 500);
+                return;
+            }
+
+            multiSecretNumber = number;
+            multiRemainingChances = maxChances;
+            multiRemainingChancesEl.textContent = multiRemainingChances;
+            
+            multiPlayerSetNumber.style.display = 'none';
+            multiPlayerGuess.style.display = 'block';
+            
+            multiGuessInput.value = '';
+            multiGuessInput.disabled = false;
+            multiSubmitBtn.disabled = false;
+            multiGuessesList.innerHTML = '';
+            multiGuessesHistory.classList.remove('show');
+            multiGameOver.classList.remove('show');
+            multiGuessMessage.classList.remove('show');
+            
+            showMultiGuessMessage('玩家一已设置好数字，玩家二可以开始猜了！', 'info');
+        }
+
+        function checkMultiGuess() {
+            const guess = parseInt(multiGuessInput.value);
+
+            if (isNaN(guess)) {
+                showMultiGuessMessage('请输入有效的数字！', 'error');
+                multiGuessInput.classList.add('error');
+                setTimeout(() => multiGuessInput.classList.remove('error'), 500);
+                return;
+            }
+
+            if (guess < minNumber || guess > maxNumber) {
+                showMultiGuessMessage(`请输入 ${minNumber}~${maxNumber} 之间的数字！`, 'error');
+                multiGuessInput.classList.add('error');
+                setTimeout(() => multiGuessInput.classList.remove('error'), 500);
+                return;
+            }
+
+            multiRemainingChances--;
+            multiRemainingChancesEl.textContent = multiRemainingChances;
+
+            if (guess === multiSecretNumber) {
+                addMultiGuessToHistory(guess, 'correct');
+                multiGameResult.textContent = '🎉 玩家二获胜！';
+                multiFinalMessage.textContent = `恭喜！玩家二猜对了！正确答案是 ${multiSecretNumber}。玩家二用了 ${maxChances - multiRemainingChances} 次猜对。`;
+                multiGameOver.classList.add('show');
+                multiGuessInput.disabled = true;
+                multiSubmitBtn.disabled = true;
+                showMultiGuessMessage('🎉 太棒了！你猜对了！', 'success');
+            } else if (multiRemainingChances === 0) {
+                addMultiGuessToHistory(guess, guess > multiSecretNumber ? 'high' : 'low');
+                multiGameResult.textContent = '🏆 玩家一获胜！';
+                multiFinalMessage.textContent = `很遗憾，玩家二没有猜对！正确答案是 ${multiSecretNumber}。`;
+                multiGameOver.classList.add('show');
+                multiGuessInput.disabled = true;
+                multiSubmitBtn.disabled = true;
+                showMultiGuessMessage('💔 机会用完了！游戏结束！', 'error');
+            } else if (guess > multiSecretNumber) {
+                addMultiGuessToHistory(guess, 'high');
+                showMultiGuessMessage('太大了！再试试更小的数字。', 'warning');
+            } else {
+                addMultiGuessToHistory(guess, 'low');
+                showMultiGuessMessage('太小了！再试试更大的数字。', 'warning');
+            }
+
+            multiGuessInput.value = '';
+            multiGuessInput.focus();
+        }
+
+        function multiRestartGame() {
+            multiPlayerGuess.style.display = 'none';
+            multiPlayerSetNumber.style.display = 'block';
+            resetMultiPlayer();
+        }
+
+        setNumberBtn.addEventListener('click', setSecretNumber);
+        setNumberInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') setSecretNumber();
+        });
+        
+        multiSubmitBtn.addEventListener('click', checkMultiGuess);
+        multiGuessInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') checkMultiGuess();
+        });
+        
+        multiRestartBtn.addEventListener('click', multiRestartGame);
+        multiBackBtn.addEventListener('click', goBackToModeSelection);
+        multiBackBtn2.addEventListener('click', goBackToModeSelection);
+    </script>
+</body>
+</html>

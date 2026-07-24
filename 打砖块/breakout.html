@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>打砖块 · Breakout</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0d18; font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif; }
+  body { display: flex; justify-content: center; align-items: center; }
+  canvas { background: #12162a; display: block; box-shadow: 0 0 60px rgba(80, 120, 220, 0.4); border-radius: 8px; }
+  #info { position: fixed; top: 10px; left: 10px; color: #aaa; font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="info">打砖块 · BREAKOUT</div>
+<canvas id="game" width="800" height="600"></canvas>
+<script>
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const W = 800, H = 600;
+
+  // ===== Audio (WebAudio for procedural tones) =====
+  let audioCtx = null;
+  let masterGain = null;
+  function ensureAudio() {
+    if (audioCtx) return;
+    try {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      masterGain = audioCtx.createGain();
+      masterGain.connect(audioCtx.destination);
+    } catch (e) { audioCtx = null; }
+  }
+  function playTone(freq, dur, type = 'square', vol = 0.18) {
+    if (!audioCtx || save.volume === 0) return;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    const now = audioCtx.currentTime;
+    g.gain.setValueAtTime(0, now);
+    g.gain.linearRampToValueAtTime(vol * (save.volume / 100), now + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(g);
+    g.connect(masterGain);
+    osc.start(now);
+    osc.stop(now + dur);
+  }
+  const sounds = {
+    hit:   () => playTone(440, 0.05, 'square', 0.18),
+    brick: () => playTone(700, 0.07, 'square', 0.20),
+    lose:  () => playTone(150, 0.4,  'sawtooth', 0.25),
+    win:   () => { playTone(660, 0.15); setTimeout(()=>playTone(880, 0.25), 150); },
+    buy:   () => playTone(1200, 0.1, 'sine', 0.22),
+    click: () => playTone(1000, 0.03, 'square', 0.15),
+  };
+
+  // ===== Constants =====
+  const BLACK = '#000', WHITE='#fff', GRAY='#787882', DARK='#121620',
+        PANEL='#2d3750', PANEL_HOVER='#465578', PANEL_ACTIVE='#5a8cdc',
+        GREEN='#50dc78', RED='#eb5050', BLUE='#5096ff', YELLOW='#fadc50',
+        ORANGE='#faa046', PURPLE='#c864e6', CYAN='#50dcdc', PINK='#ff82c8';
+  const ROW_COLORS = [RED, ORANGE, YELLOW, GREEN, CYAN, BLUE, PURPLE];
+
+  const BALL_SKINS = [
+    { id:'default', name:'经典白', price:0,    color:'#fff',     rainbow:false },
+    { id:'red',     name:'烈焰红', price:100,  color:'#ff5a5a',  rainbow:false },
+    { id:'blue',    name:'深海蓝', price:150,  color:'#5aa0ff',  rainbow:false },
+    { id:'gold',    name:'土豪金', price:400,  color:'#ffd700',  rainbow:false },
+    { id:'rainbow', name:'彩虹球', price:1500, color:null,       rainbow:true  },
+  ];
+  const PADDLE_SKINS = [
+    { id:'default', name:'经典白', price:0,    color:'#fff' },
+    { id:'red',     name:'烈焰红', price:100,  color:'#ff5a5a' },
+    { id:'blue',    name:'深海蓝', price:150,  color:'#5aa0ff' },
+    { id:'gold',    name:'土豪金', price:400,  color:'#ffd700' },
+  ];
+  const PROPS_LIST = [
+    { id:'extra_life',  name:'额外生命', price:200, icon:'heart',  desc:'开局多1条命,堆叠生效' },
+    { id:'wide_paddle', name:'宽挡板',   price:180, icon:'wide',   desc:'本局挡板宽度 +50%' },
+    { id:'slow_ball',   name:'减速球',   price:180, icon:'slow',   desc:'本局球速 x0.7' },
+    { id:'multi_ball',  name:'三球齐发', price:500, icon:'multi',  desc:'本局同时3球出击' },
+  ];
+  const DIFFICULTIES = {
+    1: { name:'简单', rows:4,  cols:9,  ballSpeed:5.0, color:'#50c878' },
+    2: { name:'中等', rows:5,  cols:11, ballSpeed:6.5, color:'#fac85a' },
+    3: { name:'困难', rows:7,  cols:13, ballSpeed:8.5, color:'#eb5a5a' },
+  };
+
+  // ===== Save (localStorage) =====
+  const SAVE_KEY = 'breakout_save_v1';
+  const defaultSave = {
+    coins:300, ownedBalls:['default'], ownedPaddles:['default'],
+    selectedBall:'default', selectedPaddle:'default',
+    props:{extra_life:0, wide_paddle:0, slow_ball:0, multi_ball:0},
+    difficulty:1, volume:60, vibration:true, highScore:0
+  };
+  let save;
+  function loadSave() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (raw) { save = Object.assign({}, defaultSave, JSON.parse(raw)); save.props = Object.assign({}, defaultSave.props, save.props || {}); }
+      else save = JSON.parse(JSON.stringify(defaultSave));
+    } catch (e) { save = JSON.parse(JSON.stringify(defaultSave)); }
+  }
+  function persistSave() {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
+  }
+  function resetSave() {
+    save = JSON.parse(JSON.stringify(defaultSave));
+    persistSave();
+  }
+
+  // ===== State =====
+  let state = 'menu'; // menu | settings | shop | serving | playing | win | lose | paused
+  let bricks = [], balls = [], particles = [];
+  let paddle = { x: W/2 - 55, y: 540, w: 110, h: 15 };
+  let score = 0, lives = 1;
+  let shakeAmount = 0;
+  let shopTab = 0;
+  let volumeDragging = false;
+  let ui = {};
+  let lastTs = 0;
+  let now = () => performance.now();
+
+  function getBallSkin() { return BALL_SKINS.find(s => s.id === save.selectedBall) || BALL_SKINS[0]; }
+  function getPaddleSkin() { return PADDLE_SKINS.find(s => s.id === save.selectedPaddle) || PADDLE_SKINS[0]; }
+  function addShake(amt) { if (save.vibration) shakeAmount = Math.max(shakeAmount, amt); }
+  function rand(a, b) { return a + Math.random() * (b - a); }
+
+  // ===== Bricks =====
+  function buildBricks() {
+    const d = DIFFICULTIES[save.difficulty];
+    const rows = d.rows, cols = d.cols;
+    const bw = 65, bh = 22, gap = 4;
+    const totalW = cols * bw + (cols - 1) * gap;
+    const ox = (W - totalW) / 2, oy = 60;
+    bricks = [];
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const x = ox + c * (bw + gap);
+        const y = oy + r * (bh + gap);
+        bricks.push({
+          x, y, w:bw, h:bh,
+          color: ROW_COLORS[r % ROW_COLORS.length],
+          row: r,
+          score: (rows - r) * 10,
+        });
+      }
+    }
+  }
+
+  // ===== Particles =====
+  function spawnParticles(x, y, color, count = 14) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const sp = rand(1.5, 5);
+      particles.push({
+        x, y, vx: Math.cos(ang)*sp, vy: Math.sin(ang)*sp - 1.5,
+        color, life:0, maxLife: 20 + Math.random()*20, size: rand(2.5, 5.5)
+      });
+    }
+  }
+  function updateParticles() {
+    for (const p of particles) {
+      p.x += p.vx; p.y += p.vy;
+      p.vx *= 0.96; p.vy *= 0.96;
+      p.vy += 0.25; p.life += 1;
+    }
+    particles = particles.filter(p => p.life < p.maxLife);
+  }
+  function drawParticles() {
+    for (const p of particles) {
+      const t = p.life / p.maxLife;
+      const size = Math.max(0.5, p.size * (1 - t));
+      ctx.globalAlpha = 1 - t * 0.6;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, Math.max(1, size), 0, Math.PI*2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // ===== New Game =====
+  function newGame() {
+    const d = DIFFICULTIES[save.difficulty];
+    let pw = 110;
+    if (save.props.wide_paddle > 0) { save.props.wide_paddle -= 1; pw = Math.floor(pw * 1.5); }
+    paddle.w = pw;
+    paddle.x = W/2 - pw/2;
+    paddle.y = 540;
+
+    let speed = d.ballSpeed;
+    if (save.props.slow_ball > 0) { save.props.slow_ball -= 1; speed *= 0.7; }
+    persistSave();
+
+    const n = save.props.multi_ball > 0 ? (save.props.multi_ball -= 1, 3) : 1;
+    persistSave();
+
+    balls = [];
+    const spacing = Math.min(28, Math.max(20, Math.floor(paddle.w / Math.max(1, n))));
+    const startX = paddle.x + paddle.w/2 - spacing * (n-1) / 2;
+    for (let i = 0; i < n; i++) {
+      balls.push({ x: startX + i*spacing, y: paddle.y - 10, vx: 0, vy: 0 });
+    }
+    buildBricks();
+    particles = [];
+    score = 0;
+    lives = 1 + (save.props.extra_life > 0 ? save.props.extra_life : 0);
+    if (save.props.extra_life > 0) { save.props.extra_life = 0; persistSave(); }
+    sounds.click();
+  }
+
+  // ===== Drawing Helpers =====
+  function drawText(text, x, y, color, size = 22, bold = false) {
+    ctx.fillStyle = color;
+    ctx.font = `${bold ? 'bold ' : ''}${size}px "Microsoft YaHei", "Segoe UI", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, x, y);
+  }
+  function drawTextLeft(text, x, y, color, size = 18) {
+    ctx.fillStyle = color;
+    ctx.font = `${size}px "Microsoft YaHei", "Segoe UI", sans-serif`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, x, y);
+  }
+  function drawButton(r, text, hover, active, color, disabled) {
+    let bg = color || PANEL;
+    if (disabled) bg = '#32323c';
+    else if (active) bg = color || PANEL_ACTIVE;
+    else if (hover) bg = color || PANEL_HOVER;
+    roundRect(r.x, r.y, r.w, r.h, 10);
+    ctx.fillStyle = bg; ctx.fill();
+    const bc = active ? '#96c8ff' : (disabled ? '#505058' : WHITE);
+    ctx.strokeStyle = bc; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = disabled ? '#82828a' : WHITE;
+    ctx.font = `22px "Microsoft YaHei", "Segoe UI", sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, r.x + r.w/2, r.y + r.h/2);
+  }
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x+r, y);
+    ctx.lineTo(x+w-r, y);
+    ctx.quadraticCurveTo(x+w, y, x+w, y+r);
+    ctx.lineTo(x+w, y+h-r);
+    ctx.quadraticCurveTo(x+w, y+h, x+w-r, y+h);
+    ctx.lineTo(x+r, y+h);
+    ctx.quadraticCurveTo(x, y+h, x, y+h-r);
+    ctx.lineTo(x, y+r);
+    ctx.quadraticCurveTo(x, y, x+r, y);
+    ctx.closePath();
+  }
+  function drawPanel(r) {
+    ctx.fillStyle = 'rgba(30, 40, 60, 0.85)';
+    roundRect(r.x, r.y, r.w, r.h, 12);
+    ctx.fill();
+    ctx.strokeStyle = '#5a6e96'; ctx.lineWidth = 2; ctx.stroke();
+  }
+  function rectContains(r, x, y) {
+    return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+  }
+  function pointInRect(r, p) { return rectContains(r, p.x, p.y); }
+
+  // ===== Screens =====
+  function drawMenu(mp) {
+    // gradient bg
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#0f1428');
+    grad.addColorStop(1, '#283254');
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+
+    // floating decorative dots
+    const t = now() / 1000;
+    for (let i = 0; i < 18; i++) {
+      const x = (i*67 + t*30 + Math.sin(t + i)*20) % W;
+      const y = (i*43 + Math.sin(t*0.7 + i*1.3)*80 + H*0.5) % H;
+      ctx.fillStyle = ROW_COLORS[i % ROW_COLORS.length];
+      ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI*2); ctx.fill();
+    }
+
+    drawText('打 砖 块', W/2, 90, WHITE, 64, true);
+    drawText('BREAKOUT', W/2, 160, CYAN, 22);
+
+    const bw = 260, bh = 58, cx = W/2;
+    const items = [
+      ['开始游戏', 240, 'start'],
+      ['设  置',  315, 'settings'],
+      ['商  店',  390, 'shop'],
+      ['退出游戏', 465, 'quit'],
+    ];
+    const rects = {};
+    for (const [text, y, key] of items) {
+      const r = { x: cx - bw/2, y, w: bw, h: bh };
+      drawButton(r, text, pointInRect(r, mp), false);
+      rects[key] = r;
+    }
+
+    // coins
+    drawTextLeft('💰 ' + save.coins, W - 100, 30, YELLOW, 22);
+    if (save.highScore > 0) drawTextLeft('最高分: ' + save.highScore, 20, 30, WHITE, 18);
+    drawText('提示: 游戏中按 R 重玩 · ESC 暂停/回菜单', W/2, H - 30, GRAY, 14);
+
+    return rects;
+  }
+
+  function drawSettings(mp) {
+    ctx.fillStyle = DARK; ctx.fillRect(0, 0, W, H);
+    drawText('设置', W/2, 50, WHITE, 36, true);
+
+    const back = { x: 30, y: 30, w: 80, h: 40 };
+    drawButton(back, '返回', pointInRect(back, mp));
+
+    const panel = { x: 80, y: 100, w: W - 160, h: H - 180 };
+    drawPanel(panel);
+
+    const elems = { back, slider:null, testBtn:null, vib:null, diff:{}, reset:null };
+
+    let y = 140;
+    drawText('难度', 110, y, WHITE, 22);
+    for (const k of [1,2,3]) {
+      const r = { x: 180 + (k-1)*100, y: y - 18, w: 90, h: 36 };
+      drawButton(r, DIFFICULTIES[k].name, pointInRect(r, mp), save.difficulty === k, DIFFICULTIES[k].color);
+      elems.diff[k] = r;
+    }
+    const d = DIFFICULTIES[save.difficulty];
+    drawTextLeft(`${d.rows}行 x ${d.cols}列, 球速 ${d.ballSpeed}`, 180, y + 30, GRAY, 16);
+
+    y += 95;
+    drawText('音量', 110, y, WHITE, 22);
+    const slider = { x: 180, y: y - 10, w: 350, h: 20 };
+    elems.slider = slider;
+    ctx.fillStyle = PANEL; roundRect(slider.x, slider.y, slider.w, slider.h, 10); ctx.fill();
+    const ratio = save.volume / 100;
+    ctx.fillStyle = CYAN; roundRect(slider.x, slider.y, slider.w * ratio, slider.h, 10); ctx.fill();
+    const knobX = slider.x + slider.w * ratio;
+    ctx.fillStyle = WHITE; ctx.beginPath(); ctx.arc(knobX, slider.y + slider.h/2, 10, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = DARK; ctx.beginPath(); ctx.arc(knobX, slider.y + slider.h/2, 5, 0, Math.PI*2); ctx.fill();
+    drawTextLeft(save.volume + '%', 550, y, WHITE, 16);
+    const testBtn = { x: 640, y: y - 18, w: 80, h: 36 };
+    elems.testBtn = testBtn;
+    drawButton(testBtn, '测试', pointInRect(testBtn, mp));
+
+    y += 85;
+    drawText('震动', 110, y, WHITE, 22);
+    const vib = { x: 180, y: y - 20, w: 100, h: 40 };
+    elems.vib = vib;
+    drawButton(vib, save.vibration ? '开启' : '关闭', false, save.vibration, save.vibration ? GREEN : PANEL);
+
+    y += 85;
+    const reset = { x: W/2 - 80, y, w: 160, h: 40 };
+    elems.reset = reset;
+    drawButton(reset, '重置存档', pointInRect(reset, mp), false, '#b45050');
+
+    return elems;
+  }
+
+  function drawShop(mp) {
+    ctx.fillStyle = DARK; ctx.fillRect(0, 0, W, H);
+    drawText('商店', W/2, 50, WHITE, 36, true);
+
+    const back = { x: 30, y: 30, w: 80, h: 40 };
+    drawButton(back, '返回', pointInRect(back, mp));
+
+    drawTextLeft('💰 ' + save.coins, W - 100, 50, YELLOW, 22);
+
+    const tabs = ['球皮肤', '挡板皮肤', '道具'];
+    const tabRects = [];
+    for (let i = 0; i < tabs.length; i++) {
+      const r = { x: 150 + i*170, y: 90, w: 160, h: 40 };
+      drawButton(r, tabs[i], pointInRect(r, mp), shopTab === i);
+      tabRects.push(r);
+    }
+
+    let items, kind;
+    if (shopTab === 0) { items = BALL_SKINS; kind = 'ball'; }
+    else if (shopTab === 1) { items = PADDLE_SKINS; kind = 'paddle'; }
+    else { items = PROPS_LIST; kind = 'prop'; }
+
+    const cards = [];
+    const cols = 4;
+    const cardW = 160, cardH = 200, gapX = 20, gapY = 20;
+    const totalW = cols * cardW + (cols-1) * gapX;
+    const startX = (W - totalW) / 2, startY = 160;
+
+    for (let i = 0; i < Math.min(items.length, 8); i++) {
+      const item = items[i];
+      const r0 = Math.floor(i/cols), c0 = i % cols;
+      const x = startX + c0 * (cardW + gapX);
+      const y = startY + r0 * (cardH + gapY);
+      const rect = { x, y, w: cardW, h: cardH };
+
+      // card bg
+      ctx.fillStyle = 'rgba(40, 50, 75, 0.9)';
+      roundRect(rect.x, rect.y, rect.w, rect.h, 10); ctx.fill();
+      ctx.strokeStyle = '#6478a0'; ctx.lineWidth = 2; ctx.stroke();
+
+      const cx = rect.x + rect.w/2, cy = rect.y + 55;
+      if (kind === 'ball') {
+        let col = item.color;
+        if (item.rainbow) {
+          const t = now() / 200;
+          col = `rgb(${128 + 127*Math.sin(t)}, ${128 + 127*Math.sin(t+2)}, ${128 + 127*Math.sin(t+4)})`;
+        }
+        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(cx, cy, 22, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.beginPath(); ctx.arc(cx-6, cy-6, 6, 0, Math.PI*2); ctx.fill();
+      } else if (kind === 'paddle') {
+        ctx.fillStyle = item.color; roundRect(cx-55, cy-10, 110, 20, 6); ctx.fill();
+        ctx.strokeStyle = WHITE; ctx.lineWidth = 2; ctx.stroke();
+      } else {
+        // props icons
+        if (item.id === 'extra_life') {
+          ctx.fillStyle = RED;
+          ctx.beginPath(); ctx.arc(cx-8, cy-7, 10, 0, Math.PI*2); ctx.fill();
+          ctx.beginPath(); ctx.arc(cx+8, cy-7, 10, 0, Math.PI*2); ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(cx-16, cy-3); ctx.lineTo(cx+16, cy-3); ctx.lineTo(cx, cy+18);
+          ctx.closePath(); ctx.fill();
+        } else if (item.id === 'wide_paddle') {
+          ctx.fillStyle = CYAN; roundRect(cx-30, cy-10, 60, 14, 4); ctx.fill();
+          ctx.strokeStyle = WHITE; ctx.lineWidth = 2; ctx.stroke();
+        } else if (item.id === 'slow_ball') {
+          ctx.fillStyle = BLUE; ctx.beginPath(); ctx.arc(cx, cy, 16, 0, Math.PI*2); ctx.fill();
+          ctx.fillStyle = DARK; ctx.beginPath(); ctx.arc(cx+4, cy-2, 14, 0, Math.PI*2); ctx.fill();
+        } else if (item.id === 'multi_ball') {
+          ctx.fillStyle = YELLOW; ctx.beginPath(); ctx.arc(cx-14, cy, 9, 0, Math.PI*2); ctx.fill();
+          ctx.fillStyle = ORANGE; ctx.beginPath(); ctx.arc(cx, cy-6, 9, 0, Math.PI*2); ctx.fill();
+          ctx.fillStyle = GREEN; ctx.beginPath(); ctx.arc(cx+14, cy, 9, 0, Math.PI*2); ctx.fill();
+        }
+      }
+
+      // name
+      drawText(item.name, cx, rect.y + 100, WHITE, 22);
+
+      if (kind === 'prop') {
+        drawText(item.desc, cx, rect.y + 125, GRAY, 14);
+        const count = save.props[item.id] || 0;
+        drawText('已拥有: ' + count, cx, rect.y + 145, YELLOW, 18);
+      }
+
+      // button
+      const btnRect = { x: rect.x + 10, y: rect.bottom !== undefined ? rect.y + rect.h - 38 : rect.y + rect.h - 38, w: rect.w - 20, h: 32 };
+      btnRect.y = rect.y + rect.h - 38;
+      let txt, col = PANEL_HOVER;
+      if (kind === 'ball' || kind === 'paddle') {
+        const ownedKey = kind === 'ball' ? 'ownedBalls' : 'ownedPaddles';
+        if (save[ownedKey].includes(item.id)) {
+          if (save['selected' + (kind==='ball'?'Ball':'Paddle')] === item.id) { txt = '使用中'; col = GREEN; }
+          else { txt = '装备'; col = BLUE; }
+        } else {
+          if (save.coins >= item.price) txt = '购买 ' + item.price;
+          else { txt = item.price + ' 金币'; col = '#3c2828'; }
+        }
+      } else {
+        if (save.coins >= item.price) txt = '购买 ' + item.price;
+        else { txt = item.price + ' 金币'; col = '#3c2828'; }
+      }
+      drawButton(btnRect, txt, pointInRect(btnRect, mp), false, col);
+      cards.push({ rect, item, btnRect });
+    }
+
+    return { back, tabRects, cards };
+  }
+
+  function drawGame(mp) {
+    // base layer
+    const gs = ctx;
+    gs.fillStyle = DARK; gs.fillRect(0, 0, W, H);
+
+    // top bar
+    gs.fillStyle = '#191e2d'; gs.fillRect(0, 0, W, 40);
+    drawTextLeft('分数: ' + score, 15, 20, WHITE, 22);
+    drawTextLeft('💰 ' + save.coins, 170, 20, YELLOW, 22);
+    drawTextLeft('生命: ' + '❤'.repeat(lives), 330, 20, RED, 22);
+    drawTextLeft('难度: ' + DIFFICULTIES[save.difficulty].name, 460, 20, GRAY, 18);
+
+    // menu button
+    const menuBtn = { x: W - 80, y: 5, w: 70, h: 30 };
+    drawButton(menuBtn, '菜单', pointInRect(menuBtn, mp));
+
+    // bricks
+    for (const b of bricks) {
+      gs.fillStyle = b.color; gs.fillRect(b.x, b.y, b.w, b.h);
+      gs.strokeStyle = '#000'; gs.lineWidth = 1; gs.strokeRect(b.x, b.y, b.w, b.h);
+      // highlight
+      gs.fillStyle = 'rgba(255,255,255,0.25)'; gs.fillRect(b.x + 2, b.y + 2, b.w - 4, 3);
+    }
+
+    drawParticles();
+
+    // paddle
+    const ps = getPaddleSkin();
+    gs.fillStyle = ps.color; roundRect(paddle.x, paddle.y, paddle.w, paddle.h, 6); gs.fill();
+    gs.strokeStyle = WHITE; gs.lineWidth = 2; gs.stroke();
+
+    // balls
+    const bs = getBallSkin();
+    for (const ball of balls) {
+      let col = bs.color;
+      if (bs.rainbow) {
+        const t = now() / 200;
+        col = `rgb(${128 + 127*Math.sin(t)}, ${128 + 127*Math.sin(t+2)}, ${128 + 127*Math.sin(t+4)})`;
+      }
+      gs.fillStyle = col; gs.beginPath(); gs.arc(ball.x, ball.y, 10, 0, Math.PI*2); gs.fill();
+      gs.fillStyle = 'rgba(255,255,255,0.7)'; gs.beginPath(); gs.arc(ball.x-3, ball.y-3, 3, 0, Math.PI*2); gs.fill();
+    }
+
+    const rects = { menuBtn };
+
+    if (state === 'serving') {
+      drawText('点击鼠标 / 空格 发射 · ESC 暂停 · 移动鼠标控制挡板', W/2, 50, WHITE, 18);
+    }
+
+    if (state === 'paused') {
+      ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(0, 0, W, H);
+      drawText('已暂停', W/2, H/2 - 80, WHITE, 64, true);
+      const cont = { x: W/2 - 100, y: H/2 - 20, w: 200, h: 50 };
+      drawButton(cont, '继续', pointInRect(cont, mp));
+      const menu = { x: W/2 - 100, y: H/2 + 50, w: 200, h: 50 };
+      drawButton(menu, '返回菜单', pointInRect(menu, mp));
+      rects.cont = cont; rects.menu = menu;
+    } else if (state === 'win' || state === 'lose') {
+      ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(0, 0, W, H);
+      if (state === 'win') {
+        const reward = Math.max(10, Math.floor(score/5));
+        drawText(`胜利! +${score} 分`, W/2, H/2 - 110, GREEN, 36, true);
+        drawText(`奖励 +${reward} 金币`, W/2, H/2 - 70, YELLOW, 22);
+      } else {
+        const reward = Math.max(5, Math.floor(score/10));
+        drawText(`失败! 得分: ${score}`, W/2, H/2 - 110, RED, 36, true);
+        drawText(`安慰奖 +${reward} 金币`, W/2, H/2 - 70, YELLOW, 22);
+      }
+      drawText('按 [R] 重玩 · 按 [ESC] 回菜单 · 点击屏幕重玩', W/2, H/2 - 35, WHITE, 18);
+      const retry = { x: W/2 - 100, y: H/2 + 5, w: 200, h: 50 };
+      drawButton(retry, '再玩一次', pointInRect(retry, mp));
+      const menu = { x: W/2 - 100, y: H/2 + 70, w: 200, h: 50 };
+      drawButton(menu, '返回菜单', pointInRect(menu, mp));
+      rects.retry = retry; rects.menu = menu;
+      rects.fullRetry = { x: 0, y: 0, w: W, h: H };
+    }
+
+    return rects;
+  }
+
+  // ===== Game Update =====
+  function updateGame(mp) {
+    if (state === 'playing') {
+      paddle.x = Math.max(paddle.w/2, Math.min(W - paddle.w/2, mp.x)) - paddle.w/2;
+
+      for (let i = balls.length - 1; i >= 0; i--) {
+        const ball = balls[i];
+        ball.x += ball.vx; ball.y += ball.vy;
+
+        if (ball.x - 10 < 0) { ball.x = 10; ball.vx = Math.abs(ball.vx); sounds.hit(); addShake(3); }
+        else if (ball.x + 10 > W) { ball.x = W - 10; ball.vx = -Math.abs(ball.vx); sounds.hit(); addShake(3); }
+        if (ball.y - 10 < 40) { ball.y = 50; ball.vy = Math.abs(ball.vy); sounds.hit(); addShake(3); }
+
+        const ballRect = { x: ball.x - 10, y: ball.y - 10, w: 20, h: 20 };
+
+        // paddle
+        if (rectsOverlap(ballRect, paddle) && ball.vy > 0) {
+          ball.y = paddle.y - 10;
+          const offset = (ball.x - (paddle.x + paddle.w/2)) / (paddle.w/2);
+          const off = Math.max(-1, Math.min(1, offset));
+          const sp = Math.hypot(ball.vx, ball.vy);
+          ball.vx = off * sp;
+          ball.vy = -Math.abs(sp);
+          if (Math.abs(ball.vx) < 0.5) ball.vx = ball.vx >= 0 ? 0.5 : -0.5;
+          sounds.hit(); addShake(4);
+        }
+
+        // bricks
+        let hitBrick = null;
+        for (const brick of bricks) {
+          if (rectsOverlap(ballRect, brick)) { hitBrick = brick; break; }
+        }
+        if (hitBrick) {
+          const dx = ball.x - (hitBrick.x + hitBrick.w/2);
+          const dy = ball.y - (hitBrick.y + hitBrick.h/2);
+          if (Math.abs(dx) / (hitBrick.w/2) > Math.abs(dy) / (hitBrick.h/2)) ball.vx = -ball.vx;
+          else ball.vy = -ball.vy;
+          spawnParticles(hitBrick.x + hitBrick.w/2, hitBrick.y + hitBrick.h/2, hitBrick.color, 14);
+          score += hitBrick.score;
+          save.coins += Math.max(1, Math.floor(hitBrick.score / 20));
+          persistSave();
+          bricks = bricks.filter(b => b !== hitBrick);
+          sounds.brick(); addShake(5);
+        }
+
+        if (ball.y - 10 > H) {
+          balls.splice(i, 1);
+        }
+      }
+
+      if (balls.length === 0) {
+        lives -= 1;
+        if (lives > 0) {
+          const sp = DIFFICULTIES[save.difficulty].ballSpeed;
+          balls.push({ x: paddle.x + paddle.w/2, y: paddle.y - 10, vx: 0, vy: -sp });
+          sounds.click();
+        } else {
+          state = 'lose';
+          sounds.lose(); addShake(15);
+          const reward = Math.max(5, Math.floor(score/10));
+          save.coins += reward;
+          if (score > save.highScore) save.highScore = score;
+          persistSave();
+        }
+      }
+
+      if (bricks.length === 0) {
+        state = 'win';
+        sounds.win();
+        const reward = Math.max(10, Math.floor(score/5));
+        save.coins += reward;
+        if (score > save.highScore) save.highScore = score;
+        persistSave();
+      }
+
+      updateParticles();
+    } else if (state === 'serving') {
+      if (balls.length > 0) {
+        const n = balls.length;
+        const spacing = Math.min(28, Math.max(20, Math.floor(paddle.w / Math.max(1, n))));
+        const startX = paddle.x + paddle.w/2 - spacing * (n-1) / 2;
+        for (let i = 0; i < n; i++) {
+          balls[i].x = startX + i * spacing;
+          balls[i].y = paddle.y - 10;
+        }
+      }
+    }
+  }
+  function rectsOverlap(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  }
+
+  // ===== Input =====
+  function getMousePos(e) {
+    const r = canvas.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * (W / r.width), y: (e.clientY - r.top) * (H / r.height) };
+  }
+
+  function handleClick(p) {
+    ensureAudio();
+    if (state === 'menu') {
+      const btns = ui.menu || {};
+      if (btns.start && pointInRect(btns.start, p)) { newGame(); state = 'serving'; sounds.click(); }
+      else if (btns.settings && pointInRect(btns.settings, p)) { state = 'settings'; sounds.click(); }
+      else if (btns.shop && pointInRect(btns.shop, p)) { state = 'shop'; sounds.click(); }
+      else if (btns.quit && pointInRect(btns.quit, p)) { window.close(); setTimeout(()=>{ /* fallback */ }, 100); }
+    } else if (state === 'serving') {
+      launchBalls();
+    } else if (state === 'settings') {
+      const el = ui.settings || {};
+      if (el.back && pointInRect(el.back, p)) { state = 'menu'; sounds.click(); }
+      else if (el.slider && pointInRect(el.slider, p)) {
+        volumeDragging = true;
+        const ratio = Math.max(0, Math.min(1, (p.x - el.slider.x) / el.slider.w));
+        save.volume = Math.round(ratio * 100);
+        persistSave();
+      }
+      else if (el.testBtn && pointInRect(el.testBtn, p)) { sounds.brick(); }
+      else if (el.vib && pointInRect(el.vib, p)) { save.vibration = !save.vibration; persistSave(); sounds.click(); }
+      else if (el.reset && pointInRect(el.reset, p)) { resetSave(); sounds.click(); }
+      else {
+        for (const k in el.diff) {
+          if (pointInRect(el.diff[k], p)) { save.difficulty = parseInt(k); persistSave(); sounds.click(); break; }
+        }
+      }
+    } else if (state === 'shop') {
+      const sh = ui.shop || {};
+      if (sh.back && pointInRect(sh.back, p)) { state = 'menu'; sounds.click(); return; }
+      for (let i = 0; i < (sh.tabRects||[]).length; i++) {
+        if (pointInRect(sh.tabRects[i], p)) { shopTab = i; sounds.click(); return; }
+      }
+      for (const card of (sh.cards || [])) {
+        if (pointInRect(card.btnRect, p)) {
+          if (shopTab === 0) {
+            if (save.ownedBalls.includes(card.item.id)) { save.selectedBall = card.item.id; sounds.buy(); }
+            else if (save.coins >= card.item.price) {
+              save.coins -= card.item.price;
+              save.ownedBalls.push(card.item.id);
+              save.selectedBall = card.item.id;
+              sounds.buy();
+            }
+          } else if (shopTab === 1) {
+            if (save.ownedPaddles.includes(card.item.id)) { save.selectedPaddle = card.item.id; sounds.buy(); }
+            else if (save.coins >= card.item.price) {
+              save.coins -= card.item.price;
+              save.ownedPaddles.push(card.item.id);
+              save.selectedPaddle = card.item.id;
+              sounds.buy();
+            }
+          } else {
+            if (save.coins >= card.item.price) {
+              save.coins -= card.item.price;
+              save.props[card.item.id] = (save.props[card.item.id] || 0) + 1;
+              sounds.buy();
+            }
+          }
+          persistSave();
+          break;
+        }
+      }
+    } else if (state === 'paused') {
+      const g = ui.game || {};
+      if (g.cont && pointInRect(g.cont, p)) { state = 'playing'; sounds.click(); }
+      else if (g.menu && pointInRect(g.menu, p)) { state = 'menu'; sounds.click(); }
+      else if (g.menuBtn && pointInRect(g.menuBtn, p)) { state = 'menu'; sounds.click(); }
+    } else if (state === 'win' || state === 'lose') {
+      const g = ui.game || {};
+      if (g.menu && pointInRect(g.menu, p)) { state = 'menu'; sounds.click(); }
+      else if (g.retry && pointInRect(g.retry, p)) { newGame(); state = 'serving'; sounds.click(); }
+      else if (g.fullRetry) { newGame(); state = 'serving'; sounds.click(); }
+      else if (g.menuBtn && pointInRect(g.menuBtn, p)) { state = 'menu'; sounds.click(); }
+    } else if (state === 'serving' || state === 'playing') {
+      const g = ui.game || {};
+      if (g.menuBtn && pointInRect(g.menuBtn, p)) { state = 'menu'; sounds.click(); }
+    }
+  }
+  function launchBalls() {
+    const sp = DIFFICULTIES[save.difficulty].ballSpeed;
+    for (const b of balls) {
+      const ang = -Math.PI/2 + (Math.random() - 0.5) * 0.6;
+      b.vx = Math.cos(ang) * sp;
+      b.vy = Math.sin(ang) * sp;
+    }
+    state = 'playing'; sounds.click();
+  }
+
+  canvas.addEventListener('mousemove', (e) => {
+    const p = getMousePos(e);
+    mousePos = p;
+    if (volumeDragging && state === 'settings' && ui.settings && ui.settings.slider) {
+      const slider = ui.settings.slider;
+      const ratio = Math.max(0, Math.min(1, (p.x - slider.x) / slider.w));
+      save.volume = Math.round(ratio * 100);
+      persistSave();
+    }
+  });
+  canvas.addEventListener('mousedown', (e) => {
+    if (e.button === 1) return;
+    const p = getMousePos(e);
+    handleClick(p);
+  });
+  canvas.addEventListener('mouseup', () => { volumeDragging = false; });
+  canvas.addEventListener('mouseleave', () => { volumeDragging = false; });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (state === 'playing') state = 'paused';
+      else if (state === 'paused') state = 'playing';
+      else if (state === 'win' || state === 'lose' || state === 'serving') state = 'menu';
+    } else if (e.key === 'r' || e.key === 'R') {
+      if (state === 'menu' || state === 'win' || state === 'lose') { newGame(); state = 'serving'; sounds.click(); }
+      else if (state === 'serving') { launchBalls(); }
+    } else if (e.key === ' ' || e.key === 'Enter') {
+      if (state === 'serving') launchBalls();
+      else if (state === 'win' || state === 'lose') { newGame(); state = 'serving'; sounds.click(); }
+    }
+  });
+
+  let mousePos = { x: W/2, y: H/2 };
+
+  // ===== Main Loop =====
+  function loop() {
+    // shake offset
+    let sx = 0, sy = 0;
+    if (shakeAmount > 0.5) {
+      sx = Math.random() * shakeAmount * 2 - shakeAmount;
+      sy = Math.random() * shakeAmount * 2 - shakeAmount;
+      shakeAmount *= 0.85;
+    } else shakeAmount = 0;
+
+    ctx.save();
+    if (sx || sy) ctx.translate(sx, sy);
+
+    if (state === 'menu') ui.menu = drawMenu(mousePos);
+    else if (state === 'settings') ui.settings = drawSettings(mousePos);
+    else if (state === 'shop') ui.shop = drawShop(mousePos);
+    else {
+      ui.game = drawGame(mousePos);
+      updateGame(mousePos);
+    }
+    ctx.restore();
+    requestAnimationFrame(loop);
+  }
+
+  loadSave();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
